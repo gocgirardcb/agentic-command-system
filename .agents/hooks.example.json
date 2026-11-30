@@ -1,0 +1,16 @@
+{
+  "uccs-pc-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pc-guard.py --protocol antigravity",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
