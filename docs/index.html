@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';">
+  <meta name="description" content="ACS — Agentic Command System. Human-in-control engineering, wave parallelism, and 3-Zone PC security for Claude Code and Google Antigravity.">
+  <title>ACS — Agentic Command System</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="ACS — Agentic Command System home">
+        <span class="brand-mark" aria-hidden="true">ACS</span>
+        <span class="brand-name">Agentic Command System</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a href="#editions">Editions</a></li>
+          <li><a href="#quickstart">Quick Start</a></li>
+          <li><a href="#security">3-Zone Security</a></li>
+          <li><a href="#pillars">Core Pillars</a></li>
+          <li class="nav-divider" aria-hidden="true"></li>
+          <li>
+            <a class="nav-external" href="https://github.com/gocgirardcb/agentic-command-system/blob/main/GUIDE.md" target="_blank" rel="noopener noreferrer">Guide</a>
+          </li>
+          <li>
+            <a class="nav-external nav-cta" href="https://github.com/gocgirardcb/agentic-command-system" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section id="top" class="hero">
+      <div class="container hero-inner">
+        <p class="eyebrow">Built on the zero-dependency <code>uccs.py</code> engine</p>
+        <h1 class="hero-title">Human-in-Control Engineering for AI Coding Agents</h1>
+        <p class="hero-subtitle">
+          Turn Claude Code and Google Antigravity into disciplined, step-gated engineering teams.
+          Plan in parallel waves, isolate security boundaries, and ship only what is verified.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">Quick Start</a>
+          <a class="btn btn-secondary" href="https://github.com/gocgirardcb/agentic-command-system" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+        </div>
+
+        <ul class="status-pills" aria-label="Key project specifications">
+          <li class="pill">Python 3.10+</li>
+          <li class="pill">Zero Dependencies</li>
+          <li class="pill">MIT License</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="editions" class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Choose Your Edition</h2>
+          <p class="section-lead">
+            Dedicated branches tuned for each agent runtime, model hierarchy, and native configuration layout.
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card edition-card">
+            <div class="card-top">
+              <div>
+                <h3 class="card-title">Claude &amp; Claude Code</h3>
+                <p class="card-subtitle"><code>claude</code> branch</p>
+              </div>
+              <div class="badge-group" aria-label="Claude branch versions">
+                <span class="badge badge-indigo">Lean v2.9.0</span>
+                <span class="badge badge-slate">Pipeline v0.7.0</span>
+              </div>
+            </div>
+
+            <ul class="feature-list">
+              <li>Adaptive <strong>Claude Fable / Opus / Sonnet / Haiku</strong> model routing per role and risk tier.</li>
+              <li>Native <code>.claude/</code> specialized agents, slash commands, and hook enforcement.</li>
+              <li>Structured <code>CLAUDE.md</code> orchestrator contract with step-gated approval loops.</li>
+              <li>Supports both lightweight Lean sessions and multi-stage Pipeline delivery packs.</li>
+            </ul>
+
+            <div class="card-footer">
+              <a class="card-link" href="https://github.com/gocgirardcb/agentic-command-system/tree/claude" target="_blank" rel="noopener noreferrer">
+                Explore claude branch <span aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="card edition-card">
+            <div class="card-top">
+              <div>
+                <h3 class="card-title">Gemini &amp; Google Antigravity</h3>
+                <p class="card-subtitle"><code>gemini</code> branch</p>
+              </div>
+              <div class="badge-group" aria-label="Gemini branch versions">
+                <span class="badge badge-cyan">Lean v2.10.0</span>
+                <span class="badge badge-slate">Pipeline v0.8.0</span>
+              </div>
+            </div>
+
+            <ul class="feature-list">
+              <li><strong>Gemini 4 + Antigravity</strong> <code>inherit</code> / <code>flash</code> / <code>pro</code> subagent routing.</li>
+              <li>Modular <code>.agents/</code> skills, isolated subagents, and compact <code>&lt;8 KB</code> <code>GEMINI.md</code>.</li>
+              <li>Optional <code>--as-plugin</code> bundle install for portable workspace deployment.</li>
+              <li>Native <code>run_workflow</code> runners and <code>Start UCCS</code> session lifecycle commands.</li>
+            </ul>
+
+            <div class="card-footer">
+              <a class="card-link" href="https://github.com/gocgirardcb/agentic-command-system/tree/gemini" target="_blank" rel="noopener noreferrer">
+                Explore gemini branch <span aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Quick Start</h2>
+          <p class="section-lead">
+            Clone your runtime branch and install into any repository with a single Python command.
+          </p>
+        </div>
+
+        <div class="quickstart-panel">
+          <div class="selector-bar">
+            <div class="selector-group" role="group" aria-label="Select runtime edition">
+              <span class="selector-label">Edition</span>
+              <div class="segmented-control">
+                <button type="button" class="seg-btn is-active" data-edition="claude" aria-pressed="true">Claude Code</button>
+                <button type="button" class="seg-btn" data-edition="gemini" aria-pressed="false">Google Antigravity</button>
+              </div>
+            </div>
+
+            <div class="selector-group" role="group" aria-label="Select workflow track">
+              <span class="selector-label">Track</span>
+              <div class="segmented-control">
+                <button type="button" class="seg-btn is-active" data-track="lean" aria-pressed="true">Lean Edition</button>
+                <button type="button" class="seg-btn" data-track="pipeline" aria-pressed="false">Pipeline Track</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="code-window">
+            <div class="code-header">
+              <span id="snippet-label" class="code-label">Claude Code · Lean Edition</span>
+              <div class="copy-controls">
+                <span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
+                <button type="button" id="copy-btn" class="copy-btn">Copy</button>
+              </div>
+            </div>
+            <pre class="code-pre"><code id="quickstart-code" class="code-block">git clone -b claude https://github.com/gocgirardcb/agentic-command-system.git acs-claude
+python3 acs-claude/tools/uccs.py install --track lean --with-settings --with-hooks /path/to/your-project
+# In Claude Code:
+/uccs-start Project: my-app — Mode: Guided — Task: &lt;your task&gt;</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="security" class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">3-Zone PC Control</h2>
+          <p class="section-lead">
+            Hook-enforced host boundaries keep coding agents fast inside the workspace and strictly fenced outside it.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card zone-card zone-green">
+            <div class="zone-header">
+              <span class="zone-dot" aria-hidden="true"></span>
+              <h3 class="card-title">Green Zone</h3>
+              <span class="zone-tag">Allow</span>
+            </div>
+            <p class="card-body">
+              Workspace files, OS temp directories, and safe non-secret diagnostics run smoothly inside the sandbox without friction.
+            </p>
+          </article>
+
+          <article class="card zone-card zone-amber">
+            <div class="zone-header">
+              <span class="zone-dot" aria-hidden="true"></span>
+              <h3 class="card-title">Amber Zone</h3>
+              <span class="zone-tag">Ask / Allowlist</span>
+            </div>
+            <p class="card-body">
+              Outside-workspace folders, network or sandbox bypasses, and browser or desktop GUI tools require explicit approval or an allowlist rule.
+            </p>
+          </article>
+
+          <article class="card zone-card zone-red">
+            <div class="zone-header">
+              <span class="zone-dot" aria-hidden="true"></span>
+              <h3 class="card-title">Red Zone</h3>
+              <span class="zone-tag">Hard Deny / Brake</span>
+            </div>
+            <p class="card-body">
+              Blocks credential vaults (<code>~/.ssh</code>, <code>~/.aws</code>, <code>.env*</code>, browser cookies, hook files) and gates <code>sudo</code>, registry, disk tools, and <code>git push</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pillars" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Core Pillars</h2>
+          <p class="section-lead">
+            Predictable engineering invariants shared across both Claude and Gemini editions.
+          </p>
+        </div>
+
+        <div class="grid-4">
+          <article class="card pillar-card">
+            <span class="pillar-num" aria-hidden="true">01</span>
+            <h3 class="card-title">Step-Gated Confirm Loop</h3>
+            <p class="card-body">
+              Every plan, wave, commit, and push waits for an explicit human <code>Y</code>. Silence, tool output, or files never self-approve.
+            </p>
+          </article>
+
+          <article class="card pillar-card">
+            <span class="pillar-num" aria-hidden="true">02</span>
+            <h3 class="card-title">Wave Parallelism (&le;4 Slices)</h3>
+            <p class="card-body">
+              Work splits into disjoint file-ownership slices across ascending waves so parallel subagents never collide mid-edit.
+            </p>
+          </article>
+
+          <article class="card pillar-card">
+            <span class="pillar-num" aria-hidden="true">03</span>
+            <h3 class="card-title">&sect;7 Security Baseline</h3>
+            <p class="card-body">
+              Always-on secret redaction, parameterized queries, path-traversal guards, verified packages, and independent security review.
+            </p>
+          </article>
+
+          <article class="card pillar-card">
+            <span class="pillar-num" aria-hidden="true">04</span>
+            <h3 class="card-title">Honest Definition of Done</h3>
+            <p class="card-body">
+              Zero fabricated test passes. Every run records real output, surfaces <code>Not checked</code> gaps, and distinguishes verified closure.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <span class="brand-mark" aria-hidden="true">ACS</span>
+          <p class="footer-copy">
+            Released under the
+            <a href="https://github.com/gocgirardcb/agentic-command-system/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+            &middot; Copyright &copy; themptyone
+          </p>
+        </div>
+
+        <ul class="footer-links">
+          <li><a href="https://github.com/gocgirardcb/agentic-command-system/blob/main/GUIDE.md" target="_blank" rel="noopener noreferrer">GUIDE.md</a></li>
+          <li><a href="https://github.com/gocgirardcb/agentic-command-system/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a></li>
+          <li><a href="https://github.com/gocgirardcb/agentic-command-system/tree/claude" target="_blank" rel="noopener noreferrer">claude branch</a></li>
+          <li><a href="https://github.com/gocgirardcb/agentic-command-system/tree/gemini" target="_blank" rel="noopener noreferrer">gemini branch</a></li>
+        </ul>
+      </div>
+
+      <p class="footer-note">
+        Note: ACS is internally powered by the zero-dependency <code>uccs.py</code> CLI and <code>Start UCCS</code> session commands (preserving backwards-compatible UCCS tooling names).
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

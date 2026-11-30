@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local agent & hook runtime state
+.agents/hooks.json
+.agents/hooks/
+.agents/plugins/
+.gemini/
+.claude/settings.json
+.claude/settings.local.json
+.claude/hooks/
+GEMINI.local.md
+CLAUDE.local.md
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
