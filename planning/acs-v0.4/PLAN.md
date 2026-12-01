@@ -1,6 +1,6 @@
 # ACS v0.4 — Implementation Plan (Artifact Command System)
 
-> **Status:** PLAN ONLY. No code is written until this plan is reviewed.
+> **Status:** APPROVED and IMPLEMENTED (package `acs-artifact` 0.1.0). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for work-package status and deviations.
 > **Inputs:** [REQUIREMENTS.md](REQUIREMENTS.md) (frozen brief, `R-*` IDs) · [RESEARCH.md](RESEARCH.md) (evidence, `K-*` risks).
 > **Rule:** the plan **does not change any requirement**.
 > - Where the brief offers an either/or, §2 picks one option and records why. The other option stays allowed.

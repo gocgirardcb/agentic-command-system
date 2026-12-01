@@ -31,6 +31,8 @@ _SECRET_PATTERNS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
 ]
 
+_SECRET_KEY = re.compile(r"(?i)(pass(word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|auth(?!or))")
+
 
 def mask_secrets(data: Any) -> Any:
     if isinstance(data, str):
@@ -39,7 +41,10 @@ def mask_secrets(data: Any) -> Any:
             out = pat.sub(lambda m: (m.group(1) + m.group(2) + "[REDACTED]") if m.lastindex else "[REDACTED]", out)
         return out
     if isinstance(data, dict):
-        return {k: mask_secrets(v) for k, v in data.items()}
+        return {
+            k: "[REDACTED]" if isinstance(k, str) and _SECRET_KEY.search(k) and isinstance(v, str) else mask_secrets(v)
+            for k, v in data.items()
+        }
     if isinstance(data, list):
         return [mask_secrets(v) for v in data]
     return data
@@ -109,10 +114,12 @@ _AS_TYPE = {
 
 
 class LangfuseTracer(Tracer):
-    def __init__(self) -> None:
-        from langfuse import Langfuse
+    def __init__(self, client=None) -> None:
+        if client is None:
+            from langfuse import Langfuse
 
-        self.client = Langfuse(mask=lambda *, data, **_: mask_secrets(data))
+            client = Langfuse(mask=lambda *, data, **_: mask_secrets(data))
+        self.client = client
         self.trace_id: str | None = None
         self.run_obs = None
         self.nodes: dict[str, Any] = {}
@@ -141,7 +148,7 @@ class LangfuseTracer(Tracer):
             self.trace_id = self.client.create_trace_id(seed=run_id)
             self.run_obs = self.client.start_observation(
                 trace_context={"trace_id": self.trace_id}, name=f"acs-run {run_id}", as_type="agent",
-                input={"goal": goal}, metadata=meta,
+                input=mask_secrets({"goal": goal}), metadata=mask_secrets(meta),
             )  # fmt: skip
 
         self._guard(_do)
@@ -150,7 +157,7 @@ class LangfuseTracer(Tracer):
         with self._lock:
             self.nodes[dag_node_id] = self._guard(
                 self.client.start_observation, trace_context=self._ctx(self.run_obs), name=f"node {dag_node_id}",
-                as_type="agent", input={"goal": goal},
+                as_type="agent", input=mask_secrets({"goal": goal}),
             )  # fmt: skip
 
     def start_hypothesis(self, dag_node_id, branch_id, parent_branch, meta):
@@ -158,7 +165,7 @@ class LangfuseTracer(Tracer):
             parent = self.hyps.get(parent_branch) or self.nodes.get(dag_node_id)
             self.hyps[branch_id] = self._guard(
                 self.client.start_observation, trace_context=self._ctx(parent), name=branch_id, as_type="span",
-                input=meta, metadata={"parent_branch": parent_branch, "dag_node_id": dag_node_id},
+                input=mask_secrets(meta), metadata={"parent_branch": parent_branch, "dag_node_id": dag_node_id},
             )  # fmt: skip
 
     def event(self, cmd, dag_node_id, branch_id, envelope, result):
@@ -168,7 +175,7 @@ class LangfuseTracer(Tracer):
         def _do():
             obs = self.client.start_observation(
                 trace_context=self._ctx(parent), name=cmd, as_type=_AS_TYPE.get(cmd, "span"),
-                input=envelope, output=result,
+                input=mask_secrets(envelope), output=mask_secrets(result),
             )  # fmt: skip
             obs.end()
 

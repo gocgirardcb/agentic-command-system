@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "acs-artifact"
 version = "0.1.0"
 description = "ACS: Artifact Command System - gate-free, autonomous five-stage CoT framework (ACS v0.4 protocol)"
-readme = "README.md"
+readme = "ACS.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [

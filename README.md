@@ -17,6 +17,21 @@ This repository keeps `main` as the documentation and landing-page hub. Each pla
 | `claude` | **Claude & Claude Code** | Lean `v2.9.0` · Pipeline `v0.7.0` | Fable / Opus / Sonnet / Haiku routing, `.claude/` agents & slash commands, `CLAUDE.md`, `pc-guard.py` PreToolUse hook | [Browse `claude`](https://github.com/gocgirardcb/agentic-command-system/tree/claude) |
 | `gemini` | **Gemini & Google Antigravity** | Lean `v2.10.0` · Pipeline `v0.8.0` | Gemini 4 + Antigravity model routing (`inherit`/`flash`/`pro`), `.agents/` skills & subagents, `<8 KB` `GEMINI.md`, `--as-plugin` bundle, deterministic `run_workflow` runners, `pc-guard.py` hook | [Browse `gemini`](https://github.com/gocgirardcb/agentic-command-system/tree/gemini) |
 
+### New: ACS v0.4 — Artifact Command System (autonomous)
+
+A separate, **gate-free** iteration that runs a five-stage, self-correcting Chain-of-Thought loop over plain files and Git worktrees: ReWOO decomposition → ToT/GoT/LATS branching → ReAct + sandboxed verification → Reflexion backtracking → adversarial critique & commit. It stops only on circuit breakers (repeated error hash, exhausted search tree, un-opted destructive/external actions) and hands you one clean `acs/<run>/result` branch.
+
+| Package | Protocol | Requirements | Start here |
+|---|---|---|---|
+| `acs-artifact` `0.1.0` (`acs/`) | ACS v0.4 | Python 3.11+, git, Docker (SWE-ReX) or E2B, Node 22 (Promptfoo critic), Claude API key | [ACS.md](ACS.md) · [planning/acs-v0.4](planning/acs-v0.4/) |
+
+```bash
+pip install -e ".[swerex]" && acs sandbox build-image
+acs run --goal "Fix the failing tax rounding tests" --repo /path/to/project
+```
+
+> The human-gated UCCS editions below are unchanged.
+
 ---
 
 ## Quick Start (3 Steps)

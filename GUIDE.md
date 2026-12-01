@@ -18,6 +18,8 @@ A practical walkthrough for installing, configuring, and running **ACS (Agentic 
 - **Lean Edition (`--track lean`)** — Start here for 90% of work. Runs in your active workspace with `Y/N/Modify` step gates, parallel wave subagents (up to 4 disjoint slices), and independent post-wave review.
 - **Pipeline Track (`--track pipeline`)** — Use for large, high-risk, or multi-component builds that benefit from isolated `git worktree` branches and formal Threat, Design, QA, and Release gates.
 
+**Want fully autonomous runs instead of step gates?** Use the separate **ACS v0.4 Artifact Command System** (`acs` package, Python 3.11+). It replaces Y/N gates with tiered verification, an adversarial critic, Git-worktree isolation and exception-only circuit breakers. See [ACS.md](ACS.md).
+
 > Keep one track per target project. Do not mix Lean and Pipeline files in the same workspace unless you intentionally switch with `--force`.
 
 ---

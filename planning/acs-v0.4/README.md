@@ -1,6 +1,6 @@
 # ACS v0.4 — Artifact Command System: planning pack
 
-Planning and research for the next iteration. **No implementation code has been written yet.**
+Planning, research and implementation record for the ACS v0.4 iteration (implemented in `acs/`, user guide in [ACS.md](../../ACS.md)).
 
 | File | Purpose |
 |---|---|
@@ -9,3 +9,4 @@ Planning and research for the next iteration. **No implementation code has been 
 | [PLAN.md](PLAN.md) | Architecture, decision log, data contracts, control flow, phased work packages with acceptance criteria, test strategy, open questions with proposed defaults |
 
 Review order: REQUIREMENTS → RESEARCH → PLAN §2 (decisions) and §9 (open questions).
+| [IMPLEMENTATION.md](IMPLEMENTATION.md) | Work-package status, deviations, verification evidence, open items |

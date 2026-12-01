@@ -12,6 +12,7 @@ import pytest
 from helpers import (
     PYTEST,
     Script,
+    acs_config,
     aggregate_out,
     branch_out,
     cand,
@@ -23,7 +24,6 @@ from helpers import (
     node,
     reflect_out,
     step,
-    acs_config,
 )
 
 from acs import engine
@@ -93,7 +93,7 @@ def by_node(plan: dict[str, list[dict]]):
     return fn
 
 
-@pytest.mark.req("R-1.2", "R-1.4", "R-3.5.3", "R-4.3", "R-4.6", "R-5.3", "R-5.4")
+@pytest.mark.req("R-1.2", "R-1.4", "R-2.2", "R-3.5.3", "R-4.3", "R-4.6", "R-5.3", "R-5.4")
 async def test_backtrack_to_next_best_hypothesis(calc_repo):
     script = Script(
         planner=[dag_out(node("E1", "Fix add()", [PYTEST], targets=["calc.py"], ambiguity="ambiguous"))],

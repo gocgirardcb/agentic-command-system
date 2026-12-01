@@ -784,3 +784,8 @@ section[id] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Full-width edition card (ACS v0.4 Artifact Command System) */
+.grid-2 > .card-wide {
+  grid-column: 1 / -1;
+}

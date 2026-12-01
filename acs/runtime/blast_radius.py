@@ -139,6 +139,8 @@ class Decision:
     def reason(self) -> str:
         if self.allowed:
             return f"allowed: {self.classification.render()}"
+        if self.classification.category == "red":
+            return f"blocked by blast-radius boundary: {self.classification.render()} - never allowed"
         return f"blocked by blast-radius boundary: {self.classification.render()} - not opted in before the run"
 
 

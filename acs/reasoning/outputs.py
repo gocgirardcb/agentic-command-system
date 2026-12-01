@@ -63,11 +63,6 @@ class SynthStepOutput(_Out):
     def _paths(cls, v: list[str]) -> list[str]:
         return [check_relative_target(p) for p in v]
 
-    @field_validator("edits")
-    @classmethod
-    def _edits(cls, v: str, info) -> str:
-        return v
-
 
 class ReflectOutput(_Out):
     root_cause: str = Field(description="Causal explanation of the failure, grounded in the observed output")
