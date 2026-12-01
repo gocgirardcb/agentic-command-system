@@ -30,4 +30,4 @@ If you discover a security vulnerability in **ACS (Agentic Command System)**, pl
 
 ### Accidentally Exposed Credentials
 
-If a real API key, token, password, or private key is ever exposed in a commit, issue, log, or prompt, **rotate and revoke the credential immediately** before taking any other action.
+If a real credential (token, password, or other secret) is ever exposed in a commit, issue, log, or prompt, **rotate and revoke the credential immediately** before taking any other action.
