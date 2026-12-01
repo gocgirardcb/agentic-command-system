@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polis — An Aegean Town Simulator</title>
+<style>
+:root{
+  --parch:#f4e8c9; --parch2:#eadaae; --parch3:#dcc68f; --ink:#3b2a1a; --ink2:#6a5236;
+  --terra:#b5523b; --terra-d:#8e3b28; --aegean:#1f5f8b; --aegean-l:#3a86b4;
+  --bronze:#a8773a; --bronze-l:#cf9d55; --olive:#6b7a3a; --good:#4d7a2e; --bad:#a3352a;
+  --meander:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Cpath d='M0 8.5H20M13 8.5V1.5H5V5.5H9' fill='none' stroke='%23a8773a' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d5379;color:var(--ink);
+  font-family:Georgia,'Palatino Linotype','Book Antiqua',Palatino,serif;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#game.panning{cursor:grabbing}
+button{font-family:inherit;color:var(--ink);cursor:pointer}
+.panel{background:linear-gradient(180deg,var(--parch),var(--parch2));border:2px solid var(--bronze);
+  border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.4)}
+.btn{background:linear-gradient(180deg,#fbf3dc,var(--parch3));border:1px solid var(--bronze);border-radius:5px;
+  padding:4px 9px;font-size:13px;line-height:18px;box-shadow:0 1px 0 rgba(255,255,255,.6) inset}
+.btn:hover{background:linear-gradient(180deg,#fff8e6,#e8d29c)}
+.btn.active{background:linear-gradient(180deg,var(--terra),var(--terra-d));color:#fff6e6;border-color:#6d2a1a}
+
+/* ---------- top bar ---------- */
+#top{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;
+  padding:6px 12px 8px;background:linear-gradient(180deg,#f8edd3,#e5d0a0);border-bottom:2px solid var(--bronze);
+  box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#top::after{content:'';position:absolute;left:0;right:0;bottom:-12px;height:10px;background:var(--meander) repeat-x;opacity:.9;pointer-events:none}
+#polisName{background:none;border:none;font-size:20px;font-weight:bold;letter-spacing:.5px;color:var(--terra-d);
+  padding:2px 4px;border-radius:4px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant:small-caps}
+#polisName:hover{background:rgba(168,119,58,.18)}
+#polisName::after{content:' ✎';font-size:13px;color:var(--bronze)}
+#res{display:flex;gap:6px;flex-wrap:wrap}
+.res{display:flex;align-items:baseline;gap:4px;padding:2px 8px;border-radius:12px;background:rgba(255,255,255,.45);
+  border:1px solid rgba(168,119,58,.5);font-size:14px;cursor:help;white-space:nowrap}
+.res .ic{font-size:14px}
+.res b{font-variant-numeric:tabular-nums}
+.res small{font-size:11px;font-variant-numeric:tabular-nums}
+.res small.up{color:var(--good)} .res small.down{color:var(--bad)}
+.res.warn b{color:var(--bad)}
+#date{font-size:14px;color:var(--aegean);font-weight:bold;white-space:nowrap;font-variant:small-caps}
+#seasonBar{display:inline-block;width:46px;height:5px;border-radius:3px;background:rgba(31,95,139,.2);vertical-align:middle;margin-left:6px;overflow:hidden}
+#seasonBar i{display:block;height:100%;width:0;background:var(--aegean)}
+.group{display:flex;gap:3px;align-items:center}
+.spacer{flex:1}
+
+/* ---------- build bar ---------- */
+#build{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:6px 8px;max-width:calc(100vw - 20px);overflow-x:auto}
+.tool{position:relative;width:62px;min-width:62px;height:70px;padding:3px 2px 2px;display:flex;flex-direction:column;align-items:center;
+  background:linear-gradient(180deg,#fbf4df,#ecdcb2);border:1px solid rgba(168,119,58,.7);border-radius:6px;font-size:10.5px;line-height:12px}
+.tool:hover{border-color:var(--terra);background:linear-gradient(180deg,#fffaf0,#f0e0b8)}
+.tool canvas{width:38px;height:38px;margin-bottom:2px}
+.tool .k{position:absolute;top:1px;left:3px;font-size:9px;color:var(--ink2);font-weight:bold}
+.tool.active{border:2px solid var(--terra);background:linear-gradient(180deg,#fff4e0,#f4cfa6);box-shadow:0 0 0 2px rgba(181,82,59,.25)}
+.tool.poor{opacity:.55}
+.tool .gl{font-size:22px;height:38px;line-height:38px;margin-bottom:2px}
+.sep{width:1px;background:rgba(168,119,58,.5);margin:4px 2px}
+
+/* ---------- side panels ---------- */
+#chron{position:fixed;right:10px;top:74px;z-index:4;width:310px;max-width:calc(100vw - 20px);display:flex;flex-direction:column;max-height:calc(100vh - 190px)}
+#legend{position:fixed;left:10px;top:74px;z-index:4;width:255px;padding:0 0 6px}
+.panel h2{margin:0;padding:6px 10px;font-size:14px;letter-spacing:1px;font-variant:small-caps;color:var(--parch);
+  background:linear-gradient(180deg,var(--aegean-l),var(--aegean));border-radius:6px 6px 0 0;display:flex;align-items:center;justify-content:space-between}
+.panel h2 button{background:none;border:1px solid rgba(255,255,255,.5);color:var(--parch);border-radius:4px;font-size:11px;padding:0 6px;line-height:16px}
+#chronList{list-style:none;margin:0;padding:4px 8px 8px;overflow-y:auto;font-size:12.5px;line-height:1.35;user-select:text;-webkit-user-select:text}
+#chronList li{padding:5px 2px 5px 8px;border-bottom:1px dotted rgba(106,82,54,.35);border-left:3px solid transparent}
+#chronList li .d{display:block;font-size:10.5px;color:var(--ink2);font-variant:small-caps;letter-spacing:.5px}
+#chronList li.good{border-left-color:var(--good)} #chronList li.bad{border-left-color:var(--bad)}
+#chronList li.divine{border-left-color:var(--bronze)} #chronList li.festival{border-left-color:var(--aegean-l)}
+#chronList li.info{border-left-color:rgba(106,82,54,.4)}
+.collapsed #chronList,.collapsed dl{display:none}
+.collapsed h2{border-radius:6px}
+#legend dl{margin:6px 10px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12px}
+#legend dt{font-weight:bold;white-space:nowrap}
+#legend dd{margin:0;color:var(--ink2)}
+kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid var(--bronze);border-bottom-width:2px;border-radius:3px;background:#fffaf0;
+  font-family:inherit;font-size:11px;line-height:15px;text-align:center;color:var(--ink)}
+
+/* ---------- tooltip, toast, modal ---------- */
+#tip{position:fixed;z-index:20;pointer-events:none;max-width:290px;padding:8px 10px;font-size:12.5px;line-height:1.4;display:none;
+  background:linear-gradient(180deg,#fdf6e3,#efdfb6);border:1px solid var(--bronze);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#tip h4{margin:0 0 3px;font-size:14px;color:var(--terra-d);font-variant:small-caps;letter-spacing:.5px}
+#tip .row{display:flex;justify-content:space-between;gap:10px}
+#tip .muted{color:var(--ink2)} #tip .ok{color:var(--good)} #tip .no{color:var(--bad)}
+#tip hr{border:none;border-top:1px dotted rgba(106,82,54,.5);margin:5px 0}
+#tip p{margin:3px 0}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:15;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:center}
+#toast div{padding:6px 14px;border-radius:16px;background:rgba(59,42,26,.9);color:#fdf3dc;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.3);transition:opacity .4s}
+#toast div.bad{background:rgba(142,59,40,.95)}
+#modalWrap{position:fixed;inset:0;z-index:30;background:rgba(15,30,45,.55);display:flex;align-items:center;justify-content:center}
+#modalWrap[hidden]{display:none}
+#modal{width:400px;max-width:calc(100vw - 30px);padding:0 0 14px}
+#modal .body{padding:12px 16px 4px;font-size:14px}
+#modal label{display:block;margin:8px 0 3px;font-size:12px;color:var(--ink2);font-variant:small-caps;letter-spacing:.5px}
+#modal input[type=text]{width:100%;padding:6px 8px;font-family:inherit;font-size:15px;border:1px solid var(--bronze);border-radius:4px;background:#fffaf0;color:var(--ink)}
+#modal .actions{display:flex;justify-content:flex-end;gap:8px;padding:8px 16px 0}
+#modal .err{color:var(--bad);font-size:12px;min-height:16px;margin-top:4px}
+@media (max-width:900px){#legend{display:none}#chron{width:260px}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Polis map"></canvas>
+
+<header id="top">
+  <button id="polisName" data-tip="Click to rename your polis">Polis</button>
+  <div id="res">
+    <div class="res" id="r-pop"><span class="ic">👥</span><b>0</b><small></small></div>
+    <div class="res" id="r-food"><span class="ic">🌾</span><b>0</b><small></small></div>
+    <div class="res" id="r-timber"><span class="ic">🌲</span><b>0</b><small></small></div>
+    <div class="res" id="r-marble"><span class="ic">⛰</span><b>0</b><small></small></div>
+    <div class="res" id="r-dr"><span class="ic">💰</span><b>0</b><small></small></div>
+    <div class="res" id="r-happy"><span class="ic">☺</span><b>0</b><small></small></div>
+    <div class="res" id="r-favor"><span class="ic">✨</span><b>0</b><small></small></div>
+  </div>
+  <div id="date">Year 1 · Spring<span id="seasonBar"><i></i></span></div>
+  <div class="group" id="speed">
+    <button class="btn" data-speed="0" data-tip="Pause (Space)">❚❚</button>
+    <button class="btn" data-speed="1" data-tip="Normal speed">1×</button>
+    <button class="btn" data-speed="2" data-tip="Double speed">2×</button>
+    <button class="btn" data-speed="4" data-tip="Quadruple speed">4×</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button class="btn" id="btnCenter" data-tip="Re-center the camera on the Agora (C)">⌖ Agora</button>
+    <button class="btn" id="btnNew" data-tip="Found a new polis on a new map seed">New Map</button>
+    <button class="btn" id="btnExport" data-tip="Download this polis as a .json save file">Export</button>
+    <button class="btn" id="btnImport" data-tip="Load a polis from a .json save file">Import</button>
+    <button class="btn" id="btnHelp" data-tip="Show/hide the quick-controls legend (H)">?</button>
+    <input type="file" id="fileIn" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<aside id="legend" class="panel">
+  <h2>Quick Controls <button id="legendClose" data-tip="Hide (H)">×</button></h2>
+  <dl>
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Pan (or arrow keys)</dd>
+    <dt>Drag</dt><dd>Pan the map (left / right / middle)</dd>
+    <dt>Wheel</dt><dd>Zoom at cursor (or <kbd>+</kbd> <kbd>−</kbd>)</dd>
+    <dt>Click</dt><dd>Place the selected building</dd>
+    <dt><kbd>Shift</kbd>+drag</dt><dd>Paint roads / demolish</dd>
+    <dt><kbd>1</kbd>–<kbd>0</kbd></dt><dd>Choose building</dd>
+    <dt><kbd>X</kbd></dt><dd>Demolish tool</dd>
+    <dt><kbd>Q</kbd> / <kbd>Esc</kbd></dt><dd>Inspect (or right-click)</dd>
+    <dt><kbd>Space</kbd></dt><dd>Pause / resume</dd>
+    <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Slower / faster</dd>
+    <dt><kbd>C</kbd></dt><dd>Center on the Agora</dd>
+    <dt><kbd>G</kbd> <kbd>L</kbd> <kbd>H</kbd></dt><dd>Grid · Chronicle · Legend</dd>
+  </dl>
+</aside>
+
+<aside id="chron" class="panel">
+  <h2>Civic Chronicle <button id="chronToggle" data-tip="Collapse / expand (L)">–</button></h2>
+  <ol id="chronList"></ol>
+</aside>
+
+<nav id="build" class="panel" aria-label="Build tools"></nav>
+<div id="tip"></div>
+<div id="toast"></div>
+<div id="modalWrap" hidden>
+  <div id="modal" class="panel" role="dialog" aria-modal="true">
+    <h2 id="modalTitle">Title</h2>
+    <div class="body" id="modalBody"></div>
+    <div class="actions"><button class="btn" id="modalCancel">Cancel</button><button class="btn active" id="modalOk">OK</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+/* =====================================================================
+   Constants & data tables
+   ===================================================================== */
+const W = 40, H = 40, N = W * H, TS = 32;
+const SEASON_SEC = 15;                  // real seconds per season at 1x
+const ZMIN = 0.45, ZMAX = 3.2;
+const SAVE_KEY = 'polis.save.v1';
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const AGORA_R = 5, TEMPLE_R = 6;
+
+const TR = { DEEP: 0, SHALLOW: 1, SAND: 2, PLAINS: 3, HILLS: 4, MARBLE: 5 };
+const TERR = [
+  { name: 'Aegean Deep', water: true },
+  { name: 'Coastal Shallows', water: true },
+  { name: 'Sandy Shore' },
+  { name: 'Fertile Plains' },
+  { name: 'Olive-wood Hills' },
+  { name: 'Marble Outcrop' }
+];
+const TCOL = ['#1d5379', '#3687ae', '#e2cd94', '#9fb35b', '#7f9146', '#bdb8aa'];
+const LAND = [TR.SAND, TR.PLAINS, TR.HILLS, TR.MARBLE];
+
+const BT = { ROAD: 1, STONE: 2, AGORA: 3, OIKOS: 4, WHEAT: 5, OLIVE: 6, TIMBER: 7, QUARRY: 8, PORT: 9, TEMPLE: 10 };
+const DEFS = [null,
+  { id: 1, name: 'Dirt Road', key: '1', short: 'Road', cost: { dr: 4 }, upkeep: 0, terrain: LAND, road: true,
+    desc: 'Packed-earth road. Links buildings to the Agora so they work at full strength; citizens stroll along it.' },
+  { id: 2, name: 'Stone Road', key: '2', short: 'Paving', cost: { dr: 8, marble: 1 }, upkeep: 0, terrain: LAND, road: true,
+    desc: 'Marble-paved road: citizens walk 70% faster. Can be laid directly over a Dirt Road.' },
+  { id: 3, name: 'Agora', key: '3', short: 'Agora', cost: { dr: 120, timber: 20, marble: 10 }, upkeep: 3, jobs: 4, terrain: [TR.SAND, TR.PLAINS],
+    desc: 'Civic market hub. Buildings must touch a road network reaching an Agora to work at full output. Each Agora (max 2 counted) adds +15% market taxes.',
+    rule: 'Oikoi within ' + AGORA_R + ' tiles: +3 housing, +8 happiness.' },
+  { id: 4, name: 'Oikos', key: '4', short: 'Oikos', cost: { dr: 30, timber: 8 }, upkeep: 0, housing: 5, terrain: [TR.SAND, TR.PLAINS, TR.HILLS],
+    desc: 'A family household with courtyard and hearth. Houses 5 citizens.',
+    rule: 'Near an Agora (≤' + AGORA_R + '): +3 housing. Near a Temple (≤' + TEMPLE_R + '): +2 housing & more happiness.' },
+  { id: 5, name: 'Wheat Farm', key: '5', short: 'Wheat', cost: { dr: 25, timber: 5 }, upkeep: 1, jobs: 3, terrain: [TR.PLAINS], prod: { food: 7 },
+    desc: 'Fields of wheat and barley. Best in summer and autumn, poor in winter.', rule: 'Requires Fertile Plains.' },
+  { id: 6, name: 'Olive Grove', key: '6', short: 'Olives', cost: { dr: 35, timber: 6 }, upkeep: 1, jobs: 3, terrain: [TR.PLAINS, TR.HILLS], prod: { food: 3, dr: 4 },
+    desc: 'Sacred olive trees give food and oil for sale. Huge autumn harvest.', rule: 'Fertile Plains or Olive-wood Hills.' },
+  { id: 7, name: 'Timber Camp', key: '7', short: 'Timber', cost: { dr: 20 }, upkeep: 1, jobs: 3, terrain: [TR.HILLS], prod: { timber: 5 },
+    desc: 'Woodcutters fell oak and pine for beams and ships.', rule: 'Requires wooded Olive-wood Hills.' },
+  { id: 8, name: 'Marble Quarry', key: '8', short: 'Quarry', cost: { dr: 40, timber: 10 }, upkeep: 2, jobs: 4, terrain: [TR.MARBLE], prod: { marble: 4 },
+    desc: 'Cuts gleaming white marble for temples and paving.', rule: 'Requires a rocky Marble Outcrop.' },
+  { id: 9, name: 'Trading Port', key: '9', short: 'Port', cost: { dr: 80, timber: 25 }, upkeep: 3, jobs: 4, terrain: [TR.SAND, TR.PLAINS], prod: { dr: 18 },
+    desc: 'Harbour for merchant triremes; trade brings in Drachmae and traders who walk to the Agora.', rule: 'Must border the open Aegean (sea connected to the map edge).' },
+  { id: 10, name: 'Temple', key: '0', short: 'Temple', cost: { dr: 150, timber: 15, marble: 30 }, upkeep: 5, jobs: 2, terrain: LAND, prod: { favor: 4 },
+    desc: 'Doric temple to the Olympians. Raises Divine Favor every season; high favor brings blessings, low favor brings wrath.',
+    rule: 'Oikoi within ' + TEMPLE_R + ' tiles: +2 housing, +12 happiness.' }
+];
+const RES_NAMES = { dr: 'Drachmae', timber: 'Timber', marble: 'Marble', food: 'Food', favor: 'Favor' };
+const SEASONS = [
+  { name: 'Spring', wheat: 1.0, olive: 0.6, timber: 1.0, tint: [120, 200, 120, 0.05] },
+  { name: 'Summer', wheat: 1.25, olive: 0.9, timber: 1.0, tint: [255, 200, 90, 0.07] },
+  { name: 'Autumn', wheat: 1.4, olive: 1.8, timber: 1.0, tint: [210, 110, 40, 0.09] },
+  { name: 'Winter', wheat: 0.35, olive: 0.3, timber: 0.8, tint: [170, 190, 225, 0.15] }
+];
+const POLIS_NAMES = ['Kallipolis', 'Thalassa', 'Halkyon', 'Akte', 'Melitta', 'Lykaia', 'Delphinion', 'Phaistra', 'Eleutheria', 'Nea Myrrha', 'Korinna', 'Argyra'];
+
+/* =====================================================================
+   Utilities
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const pick = a => a[(Math.random() * a.length) | 0];
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function tileHash(x, y) {
+  let h = Math.imul(x * 374761393 + y * 668265263, 1274126177);
+  h ^= h >>> 13; h = Math.imul(h, 1103515245);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+}
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function rgb(r, g, b, a) { return a == null ? `rgb(${r | 0},${g | 0},${b | 0})` : `rgba(${r | 0},${g | 0},${b | 0},${a})`; }
+function jit(hex, rng, amt) {
+  const c = hexToRgb(hex), k = (rng() - 0.5) * 2 * amt;
+  return rgb(clamp(c[0] + k, 0, 255), clamp(c[1] + k, 0, 255), clamp(c[2] + k * 0.8, 0, 255));
+}
+function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function nbr4(i) {
+  const x = i % W, y = (i / W) | 0, out = [];
+  if (y > 0) out.push(i - W); if (x < W - 1) out.push(i + 1);
+  if (y < H - 1) out.push(i + W); if (x > 0) out.push(i - 1);
+  return out;
+}
+function fmt(n) { n = Math.floor(n); return Math.abs(n) >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n); }
+function costText(cost) {
+  const parts = [];
+  for (const k of ['dr', 'timber', 'marble']) if (cost[k]) parts.push(cost[k] + ' ' + (k === 'dr' ? 'dr.' : RES_NAMES[k].toLowerCase()));
+  return parts.join(', ') || 'free';
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function cleanName(v) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+}
+function randomSeed() { return Math.floor(Math.random() * 2176782336).toString(36).padStart(6, '0'); }
+const SEED_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+/* =====================================================================
+   Map generation (seeded)
+   ===================================================================== */
+function valueNoise(rng, scale) {
+  const gw = Math.ceil(W / scale) + 2, gh = Math.ceil(H / scale) + 2;
+  const g = new Float32Array(gw * gh);
+  for (let i = 0; i < g.length; i++) g[i] = rng();
+  const out = new Float32Array(N);
+  const sm = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const fx = x / scale, fy = y / scale, ix = Math.floor(fx), iy = Math.floor(fy);
+    const tx = sm(fx - ix), ty = sm(fy - iy);
+    const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+    out[y * W + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+  }
+  return out;
+}
+function fractal(rng, octaves) {
+  const out = new Float32Array(N); let tot = 0;
+  for (const [s, a] of octaves) { const n = valueNoise(rng, s); for (let i = 0; i < N; i++) out[i] += n[i] * a; tot += a; }
+  for (let i = 0; i < N; i++) out[i] /= tot;
+  return out;
+}
+function generateMap(seed) {
+  const rng = mulberry32(hashSeed('polis:' + seed));
+  const n = fractal(rng, [[13, 1], [6.5, 0.5], [3.2, 0.25], [1.6, 0.12]]);
+  const ang = rng() * Math.PI * 2, dx = Math.cos(ang), dy = Math.sin(ang);
+  const e = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = (x + 0.5) / W - 0.5, ny = (y + 0.5) / H - 0.5;
+    const edge = Math.max(Math.abs(nx), Math.abs(ny));
+    e[y * W + x] = n[y * W + x] * 0.95 - (nx * dx + ny * dy) * 1.25 - Math.max(0, edge - 0.43) * 1.6;
+  }
+  const sorted = Array.from(e).sort((a, b) => a - b);
+  const waterTh = sorted[Math.floor(N * 0.33)];
+  const terrain = new Uint8Array(N);
+  const landE = [];
+  for (let i = 0; i < N; i++) if (e[i] >= waterTh) landE.push(e[i]);
+  landE.sort((a, b) => a - b);
+  const hillTh = landE[Math.floor(landE.length * 0.70)], marbleTh = landE[Math.floor(landE.length * 0.91)];
+  for (let i = 0; i < N; i++) {
+    terrain[i] = e[i] < waterTh ? TR.DEEP : e[i] >= marbleTh ? TR.MARBLE : e[i] >= hillTh ? TR.HILLS : TR.PLAINS;
+  }
+  // tiny inland ponds become plains
+  const sea = floodSea(terrain);
+  for (let i = 0; i < N; i++) if (TERR[terrain[i]].water && !sea[i]) {
+    let landN = 0; for (const j of nbr4(i)) if (!TERR[terrain[j]].water) landN++;
+    if (landN >= 3) terrain[i] = TR.PLAINS;
+  }
+  const isW = i => TERR[terrain[i]].water;
+  // shallows near land, sand beside water
+  const t2 = terrain.slice();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    let nearLand = false, nearWater = false;
+    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const xx = x + ox, yy = y + oy; if (!inB(xx, yy)) continue;
+      const w = isW(yy * W + xx), close = Math.abs(ox) <= 1 && Math.abs(oy) <= 1;
+      if (!w) nearLand = true; else if (close) nearWater = true;
+    }
+    if (isW(i)) t2[i] = nearLand ? TR.SHALLOW : TR.DEEP;
+    else if (nearWater && terrain[i] !== TR.MARBLE) t2[i] = TR.SAND;
+  }
+  const map = { seed: String(seed), terrain: t2, sea: floodSea(t2) };
+  // shoreline segments for foam
+  map.shore = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (!TERR[t2[i]].water) continue;
+    const L = (xx, yy) => inB(xx, yy) && !TERR[t2[yy * W + xx]].water;
+    if (L(x, y - 1)) map.shore.push([x, y, x + 1, y, 0, 1]);
+    if (L(x, y + 1)) map.shore.push([x, y + 1, x + 1, y + 1, 0, -1]);
+    if (L(x - 1, y)) map.shore.push([x, y, x, y + 1, 1, 0]);
+    if (L(x + 1, y)) map.shore.push([x + 1, y, x + 1, y + 1, -1, 0]);
+  }
+  return map;
+}
+function floodSea(terrain) {
+  const sea = new Uint8Array(N), q = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (x && y && x < W - 1 && y < H - 1) continue;
+    const i = y * W + x; if (TERR[terrain[i]].water && !sea[i]) { sea[i] = 1; q.push(i); }
+  }
+  while (q.length) { const i = q.pop(); for (const j of nbr4(i)) if (!sea[j] && TERR[terrain[j]].water) { sea[j] = 1; q.push(j); } }
+  return sea;
+}
+function bordersSea(map, x, y) {
+  return nbr4(y * W + x).some(j => map.sea[j]);
+}
+function seaDir(map, x, y) {
+  const d = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (let k = 0; k < 4; k++) { const xx = x + d[k][0], yy = y + d[k][1]; if (inB(xx, yy) && map.sea[yy * W + xx]) return k; }
+  for (let k = 0; k < 4; k++) { const xx = x + d[k][0], yy = y + d[k][1]; if (inB(xx, yy) && TERR[map.terrain[yy * W + xx]].water) return k; }
+  return 2;
+}
+
+/* =====================================================================
+   Game state
+   ===================================================================== */
+let M = null;        // current map
+let S = null;        // current state
+let D = null;        // derived data (network, housing, lists)
+let terrainCanvas = null;
+let walkers = [], ships = [], particles = [];
+let tool = 'inspect';
+let realT = 0, gameT = 0;
+let prevSpeed = 1;
+
+function freshState(seed, name) {
+  return {
+    name, seed: String(seed), year: 1, season: 0, seasonT: 0.08, speed: 1,
+    res: { pop: 8, food: 60, timber: 50, marble: 25, dr: 350 },
+    happy: 60, favor: 50, mood: 0,
+    build: new Uint8Array(N), disabled: new Uint8Array(N),
+    chronicle: [], delta: {}, milestones: 0, showGrid: false
+  };
+}
+
+function terrainReason(map, t, x, y) {
+  const ter = map.terrain[y * W + x], def = DEFS[t];
+  if (TERR[ter].water) return 'Cannot build on water';
+  if (!def.terrain.includes(ter)) return 'Requires ' + def.terrain.map(k => TERR[k].name).join(' or ');
+  if (t === BT.PORT && !bordersSea(map, x, y)) return 'Must border the open Aegean sea';
+  return '';
+}
+function missingCost(cost) {
+  for (const k of ['dr', 'timber', 'marble']) {
+    const need = cost[k] || 0;
+    if (need && S.res[k] < need) return `Not enough ${RES_NAMES[k]} (need ${need}, have ${Math.max(0, Math.floor(S.res[k]))})`;
+  }
+  return '';
+}
+function placeCheck(t, x, y) {
+  if (!inB(x, y)) return { ok: false, why: 'Outside the map' };
+  const cur = S.build[y * W + x];
+  if (cur) {
+    if (cur === t) return { ok: false, why: 'Already a ' + DEFS[t].name, same: true };
+    if (!(t === BT.STONE && cur === BT.ROAD)) return { ok: false, why: 'Tile occupied by ' + DEFS[cur].name };
+  }
+  const tr = terrainReason(M, t, x, y); if (tr) return { ok: false, why: tr };
+  const lack = missingCost(DEFS[t].cost); if (lack) return { ok: false, why: lack, poor: true };
+  return { ok: true };
+}
+function place(t, x, y, quiet) {
+  const chk = placeCheck(t, x, y);
+  if (!chk.ok) { if (!quiet && !chk.same) toast(chk.why, true); return chk; }
+  const def = DEFS[t];
+  for (const k in def.cost) S.res[k] -= def.cost[k];
+  const i = y * W + x;
+  S.build[i] = t; S.disabled[i] = 0;
+  const firstOfKind = !D.list[t] || D.list[t].length === 0;
+  computeDerived();
+  if (firstOfKind && (t === BT.AGORA || t === BT.TEMPLE || t === BT.PORT || t === BT.QUARRY)) {
+    const msg = {
+      [BT.AGORA]: `Citizens of ${S.name} gather in the new Agora to argue, trade and vote.`,
+      [BT.TEMPLE]: `A Temple rises in ${S.name}; priests light the first sacrificial fire to the Olympians.`,
+      [BT.PORT]: `The harbour of ${S.name} opens to the wine-dark sea. Merchant triremes will soon call.`,
+      [BT.QUARRY]: `Quarrymen begin cutting gleaming marble from the hillside.`
+    }[t];
+    chron(msg, 'good');
+  }
+  for (let k = 0; k < 6; k++) puff((x + 0.5) * TS + (Math.random() - 0.5) * 20, (y + 0.7) * TS, 'dust');
+  scheduleSave(); updateHUD();
+  return chk;
+}
+function demolish(x, y, quiet) {
+  if (!inB(x, y)) return false;
+  const i = y * W + x, t = S.build[i];
+  if (!t) { if (!quiet) toast('Nothing to demolish here', true); return false; }
+  const refund = Math.floor((DEFS[t].cost.dr || 0) * 0.25);
+  S.res.dr += refund; S.build[i] = 0; S.disabled[i] = 0;
+  for (let k = 0; k < 8; k++) puff((x + 0.5) * TS + (Math.random() - 0.5) * 24, (y + 0.5) * TS, 'dust');
+  computeDerived(); scheduleSave(); updateHUD();
+  if (!quiet && refund) toast(`${DEFS[t].name} demolished (+${refund} dr. salvage)`);
+  return true;
+}
+const isRoad = t => t === BT.ROAD || t === BT.STONE;
+const STAFF_PRIORITY = [BT.WHEAT, BT.OLIVE, BT.TEMPLE, BT.PORT, BT.AGORA, BT.TIMBER, BT.QUARRY];
+
+/* Derived data: road network connectivity, housing, jobs, lists */
+function computeDerived() {
+  const b = S.build, conn = new Uint8Array(N), q = [];
+  const list = {}; for (let t = 1; t < DEFS.length; t++) list[t] = [];
+  for (let i = 0; i < N; i++) if (b[i]) list[b[i]].push(i);
+  for (const i of list[BT.AGORA]) { conn[i] = 1; q.push(i); }
+  while (q.length) { const i = q.pop(); for (const j of nbr4(i)) if (!conn[j] && isRoad(b[j])) { conn[j] = 1; q.push(j); } }
+  for (let i = 0; i < N; i++) {
+    const t = b[i]; if (!t || isRoad(t) || t === BT.AGORA) continue;
+    for (const j of nbr4(i)) if (conn[j] && (isRoad(b[j]) || b[j] === BT.AGORA)) { conn[i] = 1; break; }
+  }
+  const near = (i, arr, r) => {
+    const x = i % W, y = (i / W) | 0;
+    return arr.some(j => Math.max(Math.abs(j % W - x), Math.abs(((j / W) | 0) - y)) <= r);
+  };
+  let housing = 0, amen = 0, jobs = 0;
+  const oikos = {};
+  for (const i of list[BT.OIKOS]) {
+    const nA = near(i, list[BT.AGORA], AGORA_R), nT = near(i, list[BT.TEMPLE], TEMPLE_R);
+    const cap = 5 + (nA ? 3 : 0) + (nT ? 2 : 0);
+    oikos[i] = { cap, nA, nT };
+    housing += cap; amen += (nA ? 8 : 0) + (nT ? 12 : 0);
+  }
+  // workers fill jobs by priority: food first, then the gods, trade, civic life, materials
+  const workers = Math.floor(S.res.pop * 0.65), staff = new Float32Array(N);
+  let avail = workers;
+  for (const t of STAFF_PRIORITY) for (const i of list[t]) {
+    if (S.disabled[i]) continue;
+    const need = DEFS[t].jobs; jobs += need;
+    const got = Math.min(need, avail); avail -= got; staff[i] = got / need;
+  }
+  D = { conn, list, oikos, housing, amenity: list[BT.OIKOS].length ? amen / list[BT.OIKOS].length : 0, jobs, workers, staff,
+        staffing: jobs ? Math.min(1, workers / jobs) : 1 };
+  return D;
+}
+function prodOf(i, seasonIdx) {
+  const t = S.build[i], def = DEFS[t];
+  const out = { food: 0, dr: 0, timber: 0, marble: 0, favor: 0 };
+  if (!def.prod || S.disabled[i]) return out;
+  const se = SEASONS[seasonIdx];
+  const k = D.staff[i] * (D.conn[i] ? 1 : 0.5);
+  for (const r in def.prod) {
+    let m = 1;
+    if (t === BT.WHEAT) m = se.wheat;
+    else if (t === BT.OLIVE) m = se.olive;
+    else if (t === BT.TIMBER) m = se.timber;
+    out[r] += def.prod[r] * m * k;
+  }
+  return out;
+}
+
+/* =====================================================================
+   Simulation tick (one season)
+   ===================================================================== */
+function simulateSeason() {
+  computeDerived();
+  const r = S.res;
+  const before = { pop: r.pop, food: r.food, timber: r.timber, marble: r.marble, dr: r.dr, happy: S.happy, favor: S.favor };
+  const prod = { food: 0, dr: 0, timber: 0, marble: 0, favor: 0 };
+  let upkeep = 0;
+  for (let i = 0; i < N; i++) {
+    const t = S.build[i]; if (!t) continue;
+    upkeep += DEFS[t].upkeep || 0;
+    if (DEFS[t].prod) { const p = prodOf(i, S.season); for (const k in p) prod[k] += p[k]; }
+  }
+  const agoraBoost = 1 + 0.15 * Math.min(2, D.list[BT.AGORA].length);
+  const taxes = r.pop * 1.0 * (S.happy / 60) * agoraBoost;
+  r.dr += prod.dr + taxes - upkeep;
+  r.timber += prod.timber; r.marble += prod.marble;
+  const eat = r.pop * 0.5;
+  r.food += prod.food - eat;
+  let famine = false;
+  if (r.food < 0) { famine = true; r.food = 0; }
+  S.favor = clamp(S.favor + prod.favor - 1.5 - (famine ? 3 : 0), 0, 100);
+  let target = 45 + D.amenity;
+  if (famine) target -= 25; else if (r.food >= eat * 2) target += 6;
+  target += (S.favor - 50) * 0.2;
+  if (r.pop > D.housing) target -= 15;
+  if (r.dr < 0) target -= 10;
+  target += S.mood;
+  S.happy = clamp(S.happy + (target - S.happy) * 0.4, 0, 100);
+  S.mood *= 0.6; if (Math.abs(S.mood) < 0.5) S.mood = 0;
+  let dp = 0;
+  if (famine) dp -= Math.ceil(r.pop * 0.1) + 1;
+  else if (r.pop < D.housing && S.happy >= 40)
+    dp += Math.min(D.housing - r.pop, Math.max(1, Math.round((2 + r.pop * 0.12) * (S.happy / 70))));
+  if (S.happy < 25) dp -= Math.ceil(r.pop * 0.06);
+  if (r.pop > D.housing) dp -= Math.ceil((r.pop - D.housing) * 0.3);
+  r.pop = Math.max(0, Math.round(r.pop + dp));
+  if (famine) chron(`Famine! The granaries of ${S.name} are empty and ${Math.max(0, -dp)} citizens leave or perish. Build farms!`, 'bad');
+  if (r.dr < 0 && before.dr >= 0) chron('The treasury is in debt. Citizens grumble at unpaid upkeep.', 'bad');
+  for (let i = 0; i < N; i++) if (S.disabled[i] > 0) {
+    S.disabled[i]--;
+    if (!S.disabled[i] && S.build[i]) chron(`Shipwrights finish repairing the ${DEFS[S.build[i]].name}.`, 'good');
+  }
+  const ms = [25, 50, 100, 200, 400];
+  while (S.milestones < ms.length && r.pop >= ms[S.milestones]) {
+    chron(`${S.name} now numbers ${ms[S.milestones]} citizens! Poets begin to sing of it.`, 'festival');
+    S.milestones++;
+  }
+  // advance calendar
+  S.season = (S.season + 1) % 4;
+  if (S.season === 0) { S.year++; chron(`Year ${S.year} begins. The archons of ${S.name} take their oaths.`, 'info'); }
+  maybeEvent();
+  for (const k of ['food', 'timber', 'marble']) r[k] = Math.max(0, r[k]);
+  r.food = Math.round(r.food * 10) / 10; r.dr = Math.round(r.dr * 10) / 10;
+  r.timber = Math.round(r.timber * 10) / 10; r.marble = Math.round(r.marble * 10) / 10;
+  S.delta = { pop: r.pop - before.pop, food: r.food - before.food, timber: r.timber - before.timber, marble: r.marble - before.marble,
+              dr: r.dr - before.dr, happy: S.happy - before.happy, favor: S.favor - before.favor };
+  computeDerived();
+  saveLocal(); updateHUD();
+}
+
+/* ---------- Events ---------- */
+const CITIES = ['Miletus', 'Corinth', 'Syracuse', 'Rhodes', 'Naukratis', 'Massalia', 'Byzantion', 'Knossos', 'Ephesus'];
+const GOODS = ['Egyptian papyrus and grain', 'Phoenician purple dye', 'Lydian silver', 'Thracian timber', 'Sicilian wheat', 'Cypriot copper'];
+const PROPHECY = ['"When the owl takes wing, walls of wood shall save you."', '"Honour the gods of the sea, and the sea will honour you."',
+  '"Know thyself — and count thy grain."', '"Nothing in excess."', '"A city is its citizens, not its walls."'];
+function cnt(t) { return D.list[t].length; }
+function activePorts() { return D.list[BT.PORT].filter(i => !S.disabled[i]); }
+const EVENTS = [
+  { id: 'games', forced: true, cond: () => S.season === 1 && S.year % 4 === 0, run: () => {
+      const c = Math.min(15, Math.max(0, Math.floor(S.res.dr))); S.res.dr -= c; S.mood += 10;
+      return [`The Panhellenic Games at Olympia! Athletes of ${S.name} return crowned with wild-olive wreaths (+happiness, −${c} dr. for the delegation).`, 'festival']; } },
+  { id: 'festival', w: 2, cond: () => cnt(BT.AGORA) && S.res.pop >= 15, run: () => {
+      const c = Math.min(20, Math.max(0, Math.floor(S.res.dr))); S.res.dr -= c; S.mood += 8;
+      return [`A Panhellenic festival fills the Agora with processions, hymns and roasting oxen. Happiness soars (−${c} dr.).`, 'festival']; } },
+  { id: 'olives', w: 4, cond: () => S.season === 2 && cnt(BT.OLIVE), run: () => {
+      const n = cnt(BT.OLIVE); S.res.food += 8 * n; S.res.dr += 6 * n;
+      return [`Bumper olive harvest! The groves hang heavy with fruit (+${8 * n} food, +${6 * n} dr. of oil).`, 'good']; } },
+  { id: 'trireme', w: 3, cond: () => activePorts().length, run: () => {
+      const g = 30 + Math.floor(Math.random() * 40); S.res.dr += g; S.res.timber += 8; spawnShip(true);
+      return [`A merchant trireme from ${pick(CITIES)} rows into harbour laden with ${pick(GOODS)} (+${g} dr., +8 timber).`, 'good']; } },
+  { id: 'athenaB', w: 2, cond: () => S.favor >= 65, run: () => { S.res.dr += 25; S.mood += 5;
+      return ['Grey-eyed Athena favours our craftsmen; the potters\' quarter prospers (+25 dr., +happiness).', 'divine']; } },
+  { id: 'poseidonB', w: 2, cond: () => S.favor >= 65 && activePorts().length, run: () => { const g = 20 * activePorts().length; S.res.dr += g;
+      return [`Poseidon stills the wine-dark sea; our ships return swift and full (+${g} dr.).`, 'divine']; } },
+  { id: 'demeterB', w: 2, cond: () => S.favor >= 65 && (cnt(BT.WHEAT) + cnt(BT.OLIVE)), run: () => { const g = 10 * (cnt(BT.WHEAT) + cnt(BT.OLIVE)); S.res.food += g;
+      return [`Demeter blesses the furrows — the granaries overflow (+${g} food).`, 'divine']; } },
+  { id: 'athenaW', w: 2, cond: () => S.favor < 30, run: () => { S.mood -= 10; const c = Math.min(15, Math.max(0, Math.floor(S.res.dr))); S.res.dr -= c;
+      return [`Athena turns her gaze from ${S.name}; quarrels and lawsuits clog the Agora (−happiness, −${c} dr.). Build or staff a Temple!`, 'bad']; } },
+  { id: 'poseidonW', w: 3, cond: () => S.favor < 30 && activePorts().length, run: () => {
+      const p = pick(activePorts()); S.disabled[p] = 2; const c = Math.min(20, Math.max(0, Math.floor(S.res.dr))); S.res.dr -= c;
+      ships = ships.filter(s => s.port !== p);
+      return [`The Earth-Shaker rages! A storm wrecks the harbour at (${p % W}, ${(p / W) | 0}); the port is idle for 2 seasons (−${c} dr.).`, 'bad']; } },
+  { id: 'demeterW', w: 3, cond: () => S.favor < 30 && (cnt(BT.WHEAT) + cnt(BT.OLIVE)), run: () => {
+      const lost = Math.floor(S.res.food * 0.4); S.res.food -= lost;
+      return [`Demeter mourns and blight withers the fields; ${lost} food spoils in the granaries.`, 'bad']; } },
+  { id: 'philosopher', w: 1.5, cond: () => cnt(BT.AGORA), run: () => { S.mood += 4;
+      return ['A barefoot philosopher questions everyone in the Agora about virtue. Most citizens enjoy it.', 'good']; } },
+  { id: 'drought', w: 1.5, cond: () => S.season === 1 && S.favor < 65 && cnt(BT.WHEAT), run: () => {
+      const lost = Math.floor(S.res.food * 0.15); S.res.food -= lost;
+      return [`A scorching drought cracks the earth; ${lost} food is lost.`, 'bad']; } },
+  { id: 'pirates', w: 1, cond: () => activePorts().length && S.favor < 50, run: () => {
+      const c = Math.min(30, Math.max(0, Math.floor(S.res.dr))); S.res.dr -= c;
+      return [`Cilician pirates seize one of our merchant ships (−${c} dr.).`, 'bad']; } },
+  { id: 'oracle', w: 1, cond: () => S.res.pop >= 10, run: () => { S.favor = clamp(S.favor + 5, 0, 100);
+      return [`Envoys return from Delphi. The Pythia proclaims: ${pick(PROPHECY)} (+5 favor)`, 'divine']; } },
+  { id: 'dionysia', w: 2, cond: () => S.season === 0 && S.res.pop >= 30, run: () => { S.mood += 6;
+      return ['A new tragedy is staged at the City Dionysia; the audience weeps and cheers (+happiness).', 'festival']; } },
+  { id: 'colonists', w: 2, cond: () => D.housing > S.res.pop + 6 && S.happy >= 50, run: () => { S.res.pop += 4;
+      return [`Settlers from ${pick(CITIES)} hear of ${S.name}'s fair laws and arrive by sea (+4 citizens).`, 'good']; } },
+  { id: 'oil', w: 1.5, cond: () => cnt(BT.OLIVE) >= 2 && activePorts().length, run: () => { const g = 8 * cnt(BT.OLIVE); S.res.dr += g;
+      return [`Our olive oil fetches a fine price in the markets of Egypt (+${g} dr.).`, 'good']; } },
+  { id: 'vein', w: 1, cond: () => cnt(BT.QUARRY), run: () => { S.res.marble += 15;
+      return ['Quarrymen strike a vein of flawless Pentelic-white marble (+15 marble).', 'good']; } },
+  { id: 'zeus', w: 1, cond: () => S.favor < 20, run: () => { S.mood -= 6;
+      return ['Zeus hurls thunderbolts over the acropolis. The people fear the gods have abandoned them.', 'bad']; } }
+];
+function maybeEvent() {
+  for (const ev of EVENTS) if (ev.forced && ev.cond()) { const [t, k] = ev.run(); chron(t, k); }
+  if (Math.random() > 0.38) return;
+  const pool = EVENTS.filter(ev => !ev.forced && ev.cond());
+  if (!pool.length) return;
+  let tot = pool.reduce((a, ev) => a + ev.w, 0), r = Math.random() * tot;
+  for (const ev of pool) { r -= ev.w; if (r <= 0) { const [t, k] = ev.run(); chron(t, k); return; } }
+}
+
+/* =====================================================================
+   Chronicle, toasts
+   ===================================================================== */
+function dateStr() { return `Year ${S.year}, ${SEASONS[S.season].name}`; }
+function chron(text, kind) {
+  S.chronicle.unshift({ d: dateStr(), text: String(text).slice(0, 300), k: kind || 'info' });
+  if (S.chronicle.length > 80) S.chronicle.length = 80;
+  renderChronicle();
+}
+function renderChronicle() {
+  const ol = $('chronList'); ol.textContent = '';
+  for (const e of S.chronicle) {
+    const li = document.createElement('li'); li.className = e.k;
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = e.d;
+    li.appendChild(d); li.appendChild(document.createTextNode(e.text));
+    ol.appendChild(li);
+  }
+}
+function toast(msg, bad) {
+  const box = $('toast');
+  while (box.children.length > 2) box.removeChild(box.firstChild);
+  const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad';
+  box.appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; }, 2200);
+  setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 2700);
+}
+
+/* =====================================================================
+   Persistence: localStorage + JSON import/export with validation
+   ===================================================================== */
+function serialize() {
+  const buildings = [], disabled = [];
+  for (let i = 0; i < N; i++) {
+    if (S.build[i]) buildings.push([i % W, (i / W) | 0, S.build[i]]);
+    if (S.disabled[i]) disabled.push([i % W, (i / W) | 0, S.disabled[i]]);
+  }
+  return {
+    format: 'polis-save', version: 1, savedAt: new Date().toISOString(),
+    name: S.name, seed: S.seed, width: W, height: H,
+    year: S.year, season: S.season, seasonT: Math.round(S.seasonT * 1000) / 1000, speed: S.speed,
+    res: { ...S.res }, happy: Math.round(S.happy * 100) / 100, favor: Math.round(S.favor * 100) / 100, mood: Math.round(S.mood * 100) / 100,
+    milestones: S.milestones, buildings, disabled, chronicle: S.chronicle.slice(0, 80)
+  };
+}
+function validateSave(o) {
+  const fail = error => ({ ok: false, error });
+  const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  const isNum = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return fail('The file does not contain a save object.');
+  if (o.format !== 'polis-save') return fail('This is not a Polis save file (missing "format": "polis-save").');
+  if (o.version !== 1) return fail('Unsupported save version: ' + String(o.version).slice(0, 12) + '.');
+  if (o.width !== undefined && o.width !== W) return fail(`Map width must be ${W}.`);
+  if (o.height !== undefined && o.height !== H) return fail(`Map height must be ${H}.`);
+  const name = cleanName(o.name);
+  if (!name) return fail('The polis name is missing or invalid.');
+  if (typeof o.seed !== 'string' && !(typeof o.seed === 'number' && Number.isFinite(o.seed))) return fail('The map seed is missing.');
+  const seed = String(o.seed);
+  if (!SEED_RE.test(seed)) return fail('The map seed must be 1–32 letters, digits, "-" or "_".');
+  if (!isInt(o.year, 1, 1000000)) return fail('"year" must be a whole number ≥ 1.');
+  if (!isInt(o.season, 0, 3)) return fail('"season" must be 0–3.');
+  const seasonT = o.seasonT === undefined ? 0 : o.seasonT;
+  if (!isNum(seasonT, 0, 1)) return fail('"seasonT" must be between 0 and 1.');
+  const speed = o.speed === undefined ? 1 : o.speed;
+  if (![0, 1, 2, 4].includes(speed)) return fail('"speed" must be 0, 1, 2 or 4.');
+  const r = o.res;
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return fail('"res" (resources) is missing.');
+  for (const k of ['pop', 'food', 'timber', 'marble']) if (!isNum(r[k], 0, 1e9)) return fail(`Resource "${k}" must be a number between 0 and 1e9.`);
+  if (!isNum(r.dr, -1e9, 1e9)) return fail('Resource "dr" (Drachmae) is invalid.');
+  if (!isNum(o.happy, 0, 100)) return fail('"happy" must be 0–100.');
+  if (!isNum(o.favor, 0, 100)) return fail('"favor" must be 0–100.');
+  const mood = o.mood === undefined ? 0 : o.mood;
+  if (!isNum(mood, -100, 100)) return fail('"mood" must be −100–100.');
+  const milestones = o.milestones === undefined ? 0 : o.milestones;
+  if (!isInt(milestones, 0, 10)) return fail('"milestones" is invalid.');
+  if (!Array.isArray(o.buildings)) return fail('"buildings" must be a list.');
+  if (o.buildings.length > N) return fail('Too many buildings for a 40×40 map.');
+  const map = generateMap(seed);
+  const build = new Uint8Array(N), disabled = new Uint8Array(N);
+  for (let k = 0; k < o.buildings.length; k++) {
+    const e = o.buildings[k];
+    if (!Array.isArray(e) || e.length !== 3) return fail(`Building #${k + 1} is malformed (expected [x, y, type]).`);
+    const [x, y, t] = e;
+    if (!isInt(x, 0, W - 1) || !isInt(y, 0, H - 1)) return fail(`Building #${k + 1} is outside the map.`);
+    if (!isInt(t, 1, DEFS.length - 1)) return fail(`Building #${k + 1} has an unknown type.`);
+    const i = y * W + x;
+    if (build[i]) return fail(`Two buildings share tile (${x}, ${y}).`);
+    const why = terrainReason(map, t, x, y);
+    if (why) return fail(`${DEFS[t].name} at (${x}, ${y}) is not allowed on this map: ${why}.`);
+    build[i] = t;
+  }
+  if (o.disabled !== undefined) {
+    if (!Array.isArray(o.disabled) || o.disabled.length > N) return fail('"disabled" must be a list.');
+    for (const e of o.disabled) {
+      if (!Array.isArray(e) || e.length !== 3 || !isInt(e[0], 0, W - 1) || !isInt(e[1], 0, H - 1) || !isInt(e[2], 0, 20))
+        return fail('A "disabled" entry is malformed.');
+      if (!build[e[1] * W + e[0]]) return fail('A "disabled" entry points at an empty tile.');
+      disabled[e[1] * W + e[0]] = e[2];
+    }
+  }
+  const chronicle = [];
+  if (o.chronicle !== undefined) {
+    if (!Array.isArray(o.chronicle)) return fail('"chronicle" must be a list.');
+    const kinds = ['good', 'bad', 'divine', 'festival', 'info'];
+    for (const e of o.chronicle.slice(0, 80)) {
+      if (!e || typeof e !== 'object' || typeof e.text !== 'string' || typeof e.d !== 'string') continue; // skip cosmetic junk
+      chronicle.push({ d: e.d.slice(0, 40), text: e.text.slice(0, 300), k: kinds.includes(e.k) ? e.k : 'info' });
+    }
+  }
+  const st = freshState(seed, name);
+  Object.assign(st, { year: o.year, season: o.season, seasonT, speed, happy: o.happy, favor: o.favor, mood, milestones, build, disabled, chronicle });
+  st.res = { pop: Math.floor(r.pop), food: r.food, timber: r.timber, marble: r.marble, dr: r.dr };
+  return { ok: true, state: st, map };
+}
+function applyLoaded(v) {
+  M = v.map; S = v.state;
+  terrainCanvas = renderTerrain(M);
+  walkers = []; ships = []; particles = [];
+  computeDerived(); renderChronicle(); updateHUD(); centerOnAgora(true);
+}
+function importText(text) {
+  try {
+    if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'The file is empty.' };
+    if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: 'The file is too large to be a Polis save.' };
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'The file is not valid JSON.' }; }
+    const v = validateSave(obj);
+    if (!v.ok) return v;
+    applyLoaded(v);
+    chron(`The archives of ${S.name} are restored from a scroll (save file imported).`, 'info');
+    saveLocal();
+    return { ok: true };
+  } catch (e) {
+    console.warn('Import failed', e);
+    return { ok: false, error: 'The save could not be loaded.' };
+  }
+}
+let saveTimer = 0;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveLocal, 1500); }
+function saveLocal() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) { /* storage unavailable or full */ }
+}
+function loadLocal() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return { ok: false, error: '' }; }
+  if (!raw) return { ok: false, error: '' };
+  try { return validateSave(JSON.parse(raw)); } catch (e) { return { ok: false, error: 'unreadable' }; }
+}
+function exportSave() {
+  try {
+    const blob = new Blob([JSON.stringify(serialize(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const slug = S.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'polis';
+    a.href = URL.createObjectURL(blob); a.download = `${slug}-year${S.year}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Save exported as ' + a.download);
+  } catch (e) { toast('Export failed: ' + e.message, true); }
+}
+
+/* =====================================================================
+   New game
+   ===================================================================== */
+function newGame(seed, name) {
+  M = generateMap(seed);
+  S = freshState(seed, name);
+  terrainCanvas = renderTerrain(M);
+  walkers = []; ships = []; particles = [];
+  computeDerived();
+  foundSettlement();
+  computeDerived();
+  chron(`The founders of ${S.name} lay out an Agora beside the wine-dark sea and raise an altar to the gods.`, 'festival');
+  chron('Tip: connect every building to the Agora by road — unconnected buildings work at half strength.', 'info');
+  renderChronicle(); updateHUD(); centerOnAgora(true); saveLocal();
+}
+function foundSettlement() {
+  const t = M.terrain;
+  let best = -1, bestScore = -1e9;
+  for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
+    const i = y * W + x; if (t[i] !== TR.PLAINS && t[i] !== TR.SAND) continue;
+    let score = 0, water = 0, seaNear = 0;
+    for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) {
+      const tt = t[(y + oy) * W + x + ox];
+      if (TERR[tt].water) water++; else if (tt === TR.PLAINS) score += 1;
+    }
+    for (let oy = -8; oy <= 8 && !seaNear; oy++) for (let ox = -8; ox <= 8; ox++) {
+      const xx = x + ox, yy = y + oy; if (inB(xx, yy) && M.sea[yy * W + xx]) { seaNear = 1; break; }
+    }
+    score += seaNear * 6 - water * 2 - Math.hypot(x - W / 2, y - H / 2) * 0.25 + tileHash(x, y);
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  if (best < 0) { for (let i = 0; i < N; i++) if (DEFS[BT.AGORA].terrain.includes(t[i])) { best = i; break; } }
+  if (best < 0) return;
+  const ax = best % W, ay = (best / W) | 0;
+  S.build[best] = BT.AGORA;
+  const tryRoad = (x, y) => { if (inB(x, y) && !S.build[y * W + x] && !terrainReason(M, BT.ROAD, x, y)) S.build[y * W + x] = BT.ROAD; };
+  for (let x = ax - 3; x <= ax + 3; x++) if (x !== ax) tryRoad(x, ay);
+  for (let y = ay - 2; y <= ay + 2; y++) if (y !== ay) tryRoad(ax, y);
+  let placed = 0;
+  const spots = [[-1, -1], [1, -1], [-1, 1], [1, 1], [-2, -1], [2, -1], [-2, 1], [2, 1]];
+  for (const [ox, oy] of spots) {
+    if (placed >= 2) break;
+    const x = ax + ox, y = ay + oy; if (!inB(x, y) || S.build[y * W + x]) continue;
+    if (terrainReason(M, BT.OIKOS, x, y)) continue;
+    if (!nbr4(y * W + x).some(j => isRoad(S.build[j]))) continue;
+    S.build[y * W + x] = BT.OIKOS; placed++;
+  }
+}
+
+/* =====================================================================
+   Terrain art (pre-rendered once per map)
+   ===================================================================== */
+function renderTerrain(map) {
+  const c = document.createElement('canvas'); c.width = W * TS; c.height = H * TS;
+  const g = c.getContext('2d');
+  const rng = mulberry32(hashSeed(map.seed + '#art'));
+  const t = map.terrain;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    g.fillStyle = jit(TCOL[t[y * W + x]], rng, 3); g.fillRect(x * TS, y * TS, TS, TS);
+  }
+  const sm = document.createElement('canvas'); sm.width = W; sm.height = H;
+  const sg = sm.getContext('2d'), im = sg.createImageData(W, H);
+  for (let i = 0; i < N; i++) { const col = hexToRgb(TCOL[t[i]]); im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = 255; }
+  sg.putImageData(im, 0, 0);
+  g.save(); g.globalAlpha = 0.72; g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, W * TS, H * TS); g.restore();
+  for (let i = 0; i < N; i++) {
+    const x = (i % W) * TS, y = ((i / W) | 0) * TS;
+    for (let k = 0; k < 14; k++) {
+      g.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+      g.fillRect(x + rng() * TS, y + rng() * TS, 2, 2);
+    }
+  }
+  // wet sand along coast
+  g.fillStyle = 'rgba(150,120,70,0.25)';
+  for (const s of map.shore) {
+    const x1 = s[0] * TS, y1 = s[1] * TS, x2 = s[2] * TS, y2 = s[3] * TS;
+    if (y1 === y2) g.fillRect(x1, y1 - (s[5] > 0 ? 3 : 0), TS, 3); else g.fillRect(x1 - (s[4] > 0 ? 3 : 0), y1, 3, TS);
+  }
+  for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+    const ty = t[yy * W + xx], x = xx * TS, y = yy * TS;
+    if (ty === TR.PLAINS) {
+      g.strokeStyle = 'rgba(70,100,30,0.45)'; g.lineWidth = 1;
+      for (let k = 0; k < 6; k++) {
+        const px = x + 3 + rng() * (TS - 6), py = y + 4 + rng() * (TS - 6);
+        g.beginPath(); g.moveTo(px - 1.5, py - 2); g.lineTo(px, py); g.lineTo(px + 1.5, py - 2.5); g.stroke();
+      }
+      if (rng() < 0.35) { g.fillStyle = rng() < 0.5 ? '#d8564a' : '#f1d36b'; circ(g, x + rng() * TS, y + rng() * TS, 1.1); }
+    } else if (ty === TR.HILLS) {
+      const nT = 2 + ((rng() * 2) | 0);
+      for (let k = 0; k < nT; k++) {
+        const px = x + 6 + rng() * (TS - 12), py = y + 7 + rng() * (TS - 12), r = 4 + rng() * 2;
+        g.fillStyle = 'rgba(20,25,5,0.25)'; g.beginPath(); g.ellipse(px + 2, py + r * 0.9, r, r * 0.45, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#5b4630'; g.fillRect(px - 0.8, py, 1.6, r);
+        g.fillStyle = jit('#56682f', rng, 12); circ(g, px, py, r);
+        g.fillStyle = 'rgba(180,200,120,0.35)'; circ(g, px - r * 0.3, py - r * 0.3, r * 0.5);
+      }
+    } else if (ty === TR.MARBLE) {
+      const nR = 2 + ((rng() * 2) | 0);
+      for (let k = 0; k < nR; k++) {
+        const px = x + 6 + rng() * (TS - 12), py = y + 6 + rng() * (TS - 12), r = 4 + rng() * 3.5, sides = 5 + ((rng() * 2) | 0);
+        const pts = []; for (let s = 0; s < sides; s++) { const a = s / sides * Math.PI * 2; const rr = r * (0.7 + rng() * 0.4); pts.push([px + Math.cos(a) * rr, py + Math.sin(a) * rr * 0.8]); }
+        g.fillStyle = 'rgba(80,72,60,0.55)'; g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0] + 1.5, p[1] + 2) : g.moveTo(p[0] + 1.5, p[1] + 2)); g.fill();
+        g.fillStyle = jit('#e6e3da', rng, 10); g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(pts[3 % sides][0], pts[3 % sides][1]); g.lineTo(pts[4 % sides][0], pts[4 % sides][1]); g.stroke();
+      }
+    } else if (ty === TR.SAND) {
+      for (let k = 0; k < 8; k++) { g.fillStyle = rng() < 0.8 ? 'rgba(170,140,85,0.45)' : 'rgba(255,255,255,0.7)'; g.fillRect(x + rng() * TS, y + rng() * TS, 1.3, 1.3); }
+    } else if (ty === TR.SHALLOW) {
+      g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1;
+      for (let k = 0; k < 3; k++) { const px = x + rng() * TS, py = y + rng() * TS; g.beginPath(); g.arc(px, py, 3 + rng() * 4, 0.2, 2.5); g.stroke(); }
+    } else if (ty === TR.DEEP) {
+      if (rng() < 0.4) { g.fillStyle = 'rgba(10,30,60,0.12)'; circ(g, x + rng() * TS, y + rng() * TS, 5 + rng() * 6); }
+    }
+  }
+  return c;
+}
+
+/* =====================================================================
+   Building art (drawn in a 32×32 local box, scaled to any size)
+   ===================================================================== */
+function roofShade(h) { return ['#b5523b', '#a8492f', '#c0623f', '#ad5638'][(h * 4) | 0]; }
+function drawBuilding(c, t, x, y, s, o) {
+  o = o || {};
+  const h = o.h != null ? o.h : 0.5;
+  c.save(); c.translate(x, y); c.scale(s / 32, s / 32);
+  switch (t) {
+    case BT.ROAD: case BT.STONE: drawRoad(c, t, o.mask == null ? 10 : o.mask, h); break;
+    case BT.AGORA: drawAgora(c, o.time || 0); break;
+    case BT.OIKOS: drawOikos(c, h); break;
+    case BT.WHEAT: drawWheat(c, o.season || 0, h); break;
+    case BT.OLIVE: drawOlive(c, o.season || 0); break;
+    case BT.TIMBER: drawTimber(c, h); break;
+    case BT.QUARRY: drawQuarry(c); break;
+    case BT.PORT: drawPort(c, o.dir == null ? 2 : o.dir); break;
+    case BT.TEMPLE: drawTemple(c); break;
+  }
+  c.restore();
+}
+function drawRoad(c, t, mask, h) {
+  const stone = t === BT.STONE, w = 14, a = (32 - w) / 2;
+  const edge = stone ? '#8f897a' : '#a4844f', fill = stone ? '#c3bdae' : '#c9a873';
+  const rects = [[a, a, w, w]];
+  if (mask & 1) rects.push([a, 0, w, a + 1]);
+  if (mask & 2) rects.push([a + w - 1, a, a + 1, w]);
+  if (mask & 4) rects.push([a, a + w - 1, w, a + 1]);
+  if (mask & 8) rects.push([0, a, a + 1, w]);
+  c.fillStyle = edge; for (const r of rects) c.fillRect(r[0] - 1.5, r[1] - 1.5, r[2] + 3, r[3] + 3);
+  c.fillStyle = fill; for (const r of rects) c.fillRect(r[0], r[1], r[2], r[3]);
+  if (stone) {
+    c.strokeStyle = 'rgba(110,100,85,0.55)'; c.lineWidth = 0.7; c.beginPath();
+    for (const r of rects) {
+      for (let yy = r[1] + 4; yy < r[1] + r[3]; yy += 4.5) { c.moveTo(r[0], yy); c.lineTo(r[0] + r[2], yy); }
+      for (let xx = r[0] + 4; xx < r[0] + r[2]; xx += 5) { c.moveTo(xx, r[1]); c.lineTo(xx, r[1] + r[3]); }
+    }
+    c.stroke();
+  } else {
+    c.fillStyle = 'rgba(120,90,50,0.35)';
+    for (let k = 0; k < 5; k++) { const hh = (h * 997 + k * 131) % 1; const hh2 = (h * 571 + k * 37) % 1; c.fillRect(a + hh * w, a + hh2 * w, 1.2, 1.2); }
+  }
+}
+function drawOikos(c, h) {
+  const wall = ['#efe6d2', '#f4ecda', '#e9dcc0', '#f1e4c8'][(h * 4) | 0];
+  c.fillStyle = 'rgba(40,25,10,0.25)'; c.fillRect(7, 10, 24, 20);
+  c.fillStyle = wall; c.fillRect(4, 12, 23, 15);
+  c.fillStyle = '#cbbd9c'; c.fillRect(4, 25, 23, 3);
+  c.fillStyle = '#6b4a2b'; c.fillRect(14, 18, 4, 8);
+  c.fillStyle = '#4a3a2a'; c.fillRect(7, 17, 3, 3); c.fillRect(22, 17, 3, 3);
+  c.fillStyle = roofShade(h); c.beginPath(); c.moveTo(2, 13.5); c.lineTo(29, 13.5); c.lineTo(25, 4); c.lineTo(6, 4); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(90,30,15,0.4)'; c.lineWidth = 0.7; c.beginPath();
+  for (let k = 0; k < 8; k++) { const xt = 7.5 + k * 2.5, xb = 3.5 + k * 3.4; c.moveTo(xt, 4.5); c.lineTo(xb, 13); }
+  c.stroke();
+  c.fillStyle = 'rgba(255,190,150,0.45)'; c.fillRect(6, 4, 19, 1.4);
+  c.fillStyle = '#8e7a5f'; c.fillRect(21, 1.5, 3, 5);
+  if (h > 0.6) { c.fillStyle = '#7a6a4a'; c.beginPath(); c.ellipse(28.5, 27, 1.6, 2.4, 0, 0, 7); c.fill(); }
+}
+function stall(c, x, y, col) {
+  c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 1, y + 1, 8, 6);
+  c.fillStyle = '#8a6a45'; c.fillRect(x + 1, y + 4, 6, 3);
+  for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f7f0de' : col; c.fillRect(x + k * 2, y, 2, 4); }
+}
+function drawAgora(c, time) {
+  c.fillStyle = '#e8dec6'; c.fillRect(1, 1, 30, 30);
+  c.strokeStyle = 'rgba(120,100,70,0.25)'; c.lineWidth = 0.6; c.beginPath();
+  for (let k = 6; k < 31; k += 5) { c.moveTo(1, k); c.lineTo(31, k); c.moveTo(k, 1); c.lineTo(k, 31); }
+  c.stroke();
+  c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(2, 11, 29, 2);
+  c.fillStyle = '#b5523b'; c.fillRect(1, 1, 30, 5.5);
+  c.fillStyle = 'rgba(255,190,150,0.5)'; c.fillRect(1, 1, 30, 1.2);
+  c.fillStyle = '#a8773a'; c.fillRect(1, 6, 30, 1);
+  c.fillStyle = '#f9f5ea'; for (let k = 0; k < 7; k++) c.fillRect(2.4 + k * 4.25, 7, 1.9, 4.5);
+  stall(c, 3, 16, '#b5523b'); stall(c, 21, 16, '#1f5f8b'); stall(c, 3, 24, '#cf9d55'); stall(c, 21, 24, '#6b7a3a');
+  c.fillStyle = '#cfc6ad'; circ(c, 16, 22, 4.2);
+  c.fillStyle = '#3a86b4'; circ(c, 16, 22, 2.8);
+  c.fillStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(time * 4)) + ')'; circ(c, 15 + Math.sin(time * 3) * 0.8, 21.2, 0.8);
+  c.fillStyle = '#a8773a'; c.fillRect(15.3, 14, 1.4, 4);
+}
+function drawWheat(c, season, h) {
+  const pal = [['#8fbf4a', '#6e9e35'], ['#e2c04f', '#c49c33'], ['#d9ad4c', '#b98a31'], ['#8a6f4a', '#6f5638']][season];
+  c.fillStyle = pal[0]; c.fillRect(1, 1, 30, 30);
+  c.strokeStyle = pal[1]; c.lineWidth = 1.4; c.beginPath();
+  for (let yy = 4; yy < 31; yy += 3.5) { c.moveTo(2, yy); c.lineTo(30, yy); }
+  c.stroke();
+  c.strokeStyle = 'rgba(80,60,30,0.35)'; c.lineWidth = 1; c.strokeRect(1.5, 1.5, 29, 29);
+  if (season === 2) { c.fillStyle = '#f0cf6a'; for (let k = 0; k < 4; k++) { const sx = 5 + k * 6.5, sy = 20 + (k % 2) * 4; c.beginPath(); c.moveTo(sx, sy - 4); c.lineTo(sx + 2.5, sy + 2); c.lineTo(sx - 2.5, sy + 2); c.fill(); } }
+  c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(21, 4, 9, 7);
+  c.fillStyle = '#efe3c6'; c.fillRect(20, 5, 8, 5);
+  c.fillStyle = '#c6a14e'; c.beginPath(); c.moveTo(19, 6); c.lineTo(29, 6); c.lineTo(27, 2); c.lineTo(21, 2); c.fill();
+}
+function drawOlive(c, season) {
+  c.fillStyle = season === 3 ? '#a99d74' : '#bcaa73'; c.fillRect(1, 1, 30, 30);
+  c.strokeStyle = 'rgba(110,90,50,0.3)'; c.lineWidth = 0.8; c.strokeRect(1.5, 1.5, 29, 29);
+  for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) {
+    const x = 6 + q * 10 + (r % 2) * 1.5, y = 7 + r * 9.5;
+    c.fillStyle = 'rgba(30,25,10,0.25)'; c.beginPath(); c.ellipse(x + 1.5, y + 3, 4, 1.8, 0, 0, 7); c.fill();
+    c.fillStyle = '#5b4630'; c.fillRect(x - 0.7, y, 1.4, 3);
+    c.fillStyle = season === 3 ? '#7f8a63' : '#7b8a53'; circ(c, x, y, 3.8);
+    c.fillStyle = 'rgba(200,210,170,0.45)'; circ(c, x - 1, y - 1.2, 1.9);
+    if (season === 2) { c.fillStyle = '#3d2b3d'; circ(c, x + 1.4, y + 0.6, 0.8); circ(c, x - 1.2, y + 1.3, 0.8); circ(c, x + 0.2, y - 1.8, 0.7); }
+  }
+}
+function drawTimber(c, h) {
+  c.fillStyle = '#738540'; c.fillRect(1, 1, 30, 30);
+  const tree = (x, y, r) => {
+    c.fillStyle = 'rgba(20,25,5,0.3)'; c.beginPath(); c.ellipse(x + 2, y + r, r, r * 0.45, 0, 0, 7); c.fill();
+    c.fillStyle = '#3e5a2a'; c.beginPath(); c.moveTo(x, y - r - 2); c.lineTo(x + r, y + r * 0.6); c.lineTo(x - r, y + r * 0.6); c.fill();
+    c.fillStyle = 'rgba(160,200,120,0.25)'; c.beginPath(); c.moveTo(x, y - r - 2); c.lineTo(x - r * 0.2, y + r * 0.4); c.lineTo(x - r, y + r * 0.6); c.fill();
+  };
+  tree(6, 7, 4.5); tree(25, 6, 4); tree(27, 22, 4);
+  c.fillStyle = '#8a6a45'; for (const [sx, sy] of [[13, 7], [9, 17], [19, 13]]) { circ(c, sx, sy, 2); c.fillStyle = '#c9a873'; circ(c, sx, sy, 1.1); c.fillStyle = '#8a6a45'; }
+  for (let k = 0; k < 3; k++) {
+    const ly = 24 - k * 2.6, lx = 6 + k * 1.3;
+    c.fillStyle = '#7a5a38'; c.fillRect(lx, ly, 13 - k * 2.6, 2.4);
+    c.fillStyle = '#d6b27c'; circ(c, lx + 13 - k * 2.6, ly + 1.2, 1.2);
+  }
+  c.strokeStyle = '#5a4632'; c.lineWidth = 1; c.beginPath(); c.moveTo(21, 14); c.lineTo(24, 19); c.stroke();
+  c.fillStyle = '#b8bcc0'; c.fillRect(20, 13, 2.5, 1.6);
+}
+function drawQuarry(c) {
+  c.fillStyle = '#aaa496'; c.fillRect(1, 1, 30, 30);
+  c.fillStyle = '#8f897b'; c.fillRect(4, 6, 24, 20);
+  c.fillStyle = '#7b7566'; c.fillRect(7, 10, 18, 13);
+  c.fillStyle = '#655f51'; c.fillRect(10, 14, 12, 6);
+  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 0.8; c.strokeRect(4, 6, 24, 20); c.strokeRect(7, 10, 18, 13);
+  const block = (x, y) => { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x + 1, y + 1, 5, 3.5); c.fillStyle = '#f3f1ea'; c.fillRect(x, y, 5, 3.5); c.fillStyle = '#d6d2c6'; c.fillRect(x, y + 2.5, 5, 1); };
+  block(3, 27); block(9, 27); block(24, 2); block(12, 15);
+  c.strokeStyle = '#6f5436'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(27, 28); c.lineTo(27, 9); c.lineTo(19, 12); c.stroke();
+  c.lineWidth = 0.6; c.beginPath(); c.moveTo(19, 12); c.lineTo(19, 16); c.stroke();
+}
+function drawPort(c, dir) {
+  c.fillStyle = '#d6bf8a'; c.fillRect(1, 1, 30, 30);
+  c.save(); c.translate(16, 16); c.rotate(dir * Math.PI / 2);
+  c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(-3, -33, 10, 30);
+  c.fillStyle = '#8a6a45'; c.fillRect(-5, -35, 10, 32);
+  c.fillStyle = '#6f5436'; for (let yy = -35; yy < -3; yy += 3) c.fillRect(-5, yy, 10, 0.8);
+  c.fillStyle = '#4f3b26'; c.fillRect(-6.5, -34, 2, 2.5); c.fillRect(4.5, -34, 2, 2.5); c.fillRect(-6.5, -22, 2, 2.5); c.fillRect(4.5, -22, 2, 2.5);
+  c.restore();
+  c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(8, 9, 21, 15);
+  c.fillStyle = '#efe6d2'; c.fillRect(5, 11, 20, 11);
+  c.fillStyle = '#6b4a2b'; c.fillRect(13, 15, 5, 7);
+  c.fillStyle = '#9a4a33'; c.beginPath(); c.moveTo(3, 12); c.lineTo(27, 12); c.lineTo(24, 4); c.lineTo(6, 4); c.fill();
+  c.strokeStyle = 'rgba(80,25,10,0.4)'; c.lineWidth = 0.7; c.beginPath(); for (let k = 0; k < 7; k++) { c.moveTo(7.5 + k * 2.6, 4.4); c.lineTo(4 + k * 3.6, 11.6); } c.stroke();
+  for (const [ax, ay] of [[24, 26], [27, 25], [25.5, 28.5], [6, 26]]) {
+    c.fillStyle = '#9a5a32'; c.beginPath(); c.ellipse(ax, ay, 1.6, 2.4, 0, 0, 7); c.fill();
+    c.fillStyle = '#7a4424'; c.fillRect(ax - 0.6, ay - 3.6, 1.2, 1.4);
+  }
+}
+function drawTemple(c) {
+  c.fillStyle = 'rgba(40,25,10,0.25)'; c.fillRect(4, 6, 28, 26);
+  c.fillStyle = '#cfc6ad'; c.fillRect(1, 25, 30, 6);
+  c.fillStyle = '#ddd5bd'; c.fillRect(2, 23, 28, 3);
+  c.fillStyle = '#e9e2cd'; c.fillRect(3, 21.5, 26, 2);
+  c.fillStyle = 'rgba(70,45,25,0.45)'; c.fillRect(4, 12, 24, 10);
+  for (let k = 0; k < 7; k++) {
+    const x = 3.6 + k * 4.05;
+    c.fillStyle = '#faf6ec'; c.fillRect(x, 12, 2.3, 9.6);
+    c.fillStyle = 'rgba(150,140,120,0.45)'; c.fillRect(x + 1.5, 12, 0.6, 9.6);
+    c.fillStyle = '#e9e2cd'; c.fillRect(x - 0.5, 11.3, 3.3, 1);
+  }
+  c.fillStyle = '#ece5d1'; c.fillRect(2, 8.5, 28, 3);
+  c.fillStyle = '#a8773a'; for (let k = 0; k < 9; k++) c.fillRect(2.8 + k * 3.2, 9, 1.2, 2);
+  c.fillStyle = '#b5523b'; c.beginPath(); c.moveTo(1, 9); c.lineTo(31, 9); c.lineTo(16, 1); c.fill();
+  c.fillStyle = '#f2ebd8'; c.beginPath(); c.moveTo(5.5, 8); c.lineTo(26.5, 8); c.lineTo(16, 2.8); c.fill();
+  c.fillStyle = '#a8773a'; circ(c, 16, 1.6, 1.2); circ(c, 1.5, 8.6, 0.9); circ(c, 30.5, 8.6, 0.9);
+  c.fillStyle = '#6f5436'; c.fillRect(0.6, 19, 1.3, 5); c.fillRect(30.1, 19, 1.3, 5);
+}
+
+/* =====================================================================
+   Walkers, ships, particles
+   ===================================================================== */
+const CHITON = ['#f4efe2', '#e2d2a6', '#b5523b', '#3a86b4', '#7b8a53', '#d9c391', '#8e3b28'];
+function bfs(starts, goalSet, passable, maxLen) {
+  const prev = new Int32Array(N).fill(-2), q = [];
+  for (const s of starts) { prev[s] = -1; q.push(s); }
+  let head = 0;
+  while (head < q.length) {
+    const i = q[head++];
+    if (goalSet.has(i)) {
+      const path = []; let k = i; while (k !== -1) { path.push(k); k = prev[k]; }
+      path.reverse(); return path.length <= maxLen ? path : null;
+    }
+    for (const j of nbr4(i)) if (prev[j] === -2 && passable(j)) { prev[j] = i; q.push(j); }
+  }
+  return null;
+}
+function findWalkPath(from, to) {
+  const b = S.build;
+  const starts = nbr4(from).filter(j => isRoad(b[j])), goals = new Set(nbr4(to).filter(j => isRoad(b[j])));
+  let path = null;
+  if (starts.length && goals.size) path = bfs(starts, goals, j => isRoad(b[j]), 90);
+  if (!path) {
+    const dx = Math.abs(from % W - to % W), dy = Math.abs(((from / W) | 0) - ((to / W) | 0));
+    if (dx + dy > 14) return null;
+    const s2 = nbr4(from).filter(j => !TERR[M.terrain[j]].water && (!b[j] || isRoad(b[j])));
+    const g2 = new Set(nbr4(to).filter(j => !TERR[M.terrain[j]].water && (!b[j] || isRoad(b[j]))));
+    if (!s2.length || !g2.size) return null;
+    path = bfs(s2, g2, j => !TERR[M.terrain[j]].water && (!b[j] || isRoad(b[j])), 30);
+  }
+  if (!path) return null;
+  return [from, ...path, to];
+}
+function spawnWalker() {
+  const L = D.list, homes = L[BT.OIKOS], agoras = L[BT.AGORA];
+  const work = [...L[BT.WHEAT], ...L[BT.OLIVE], ...L[BT.TIMBER], ...L[BT.QUARRY], ...L[BT.PORT], ...L[BT.TEMPLE]];
+  let from, to, kind;
+  const ports = activePorts();
+  if (ports.length && agoras.length && Math.random() < 0.25) { from = pick(ports); to = pick(agoras); kind = 'trader'; }
+  else if (homes.length) {
+    from = pick(homes);
+    const r = Math.random();
+    if (r < 0.35 && agoras.length) { to = pick(agoras); kind = 'citizen'; }
+    else if (r < 0.5 && L[BT.TEMPLE].length) { to = pick(L[BT.TEMPLE]); kind = 'pilgrim'; }
+    else if (work.length) { to = pick(work); kind = 'worker'; }
+    else if (agoras.length) { to = pick(agoras); kind = 'citizen'; }
+    else return;
+    if (Math.random() < 0.3) { const tmp = from; from = to; to = tmp; }
+  } else return;
+  if (from === to) return;
+  const path = findWalkPath(from, to); if (!path) return;
+  const pts = path.map(i => [i % W + 0.5, ((i / W) | 0) + 0.5]);
+  const lane = (Math.random() - 0.5) * 0.36;
+  walkers.push({ pts, idx: 0, x: pts[0][0], y: pts[0][1], lane, kind, phase: Math.random() * 6,
+    color: kind === 'trader' ? '#8e3b28' : kind === 'pilgrim' ? '#faf6ec' : pick(CHITON), skin: pick(['#d9a066', '#c68b59', '#e2b07e', '#a8734a']) });
+}
+function walkSpeedAt(x, y) {
+  const i = Math.floor(y) * W + Math.floor(x); if (i < 0 || i >= N) return 1;
+  const t = S.build[i]; return t === BT.STONE ? 2.1 : t === BT.ROAD ? 1.25 : 0.9;
+}
+function updateWalkers(dt) {
+  for (let k = walkers.length - 1; k >= 0; k--) {
+    const w = walkers[k]; let step = dt; let guard = 0;
+    while (step > 0 && w.idx < w.pts.length - 1 && guard++ < 20) {
+      const p = w.pts[w.idx + 1], dx = p[0] - w.x, dy = p[1] - w.y, d = Math.hypot(dx, dy);
+      if (d < 1e-6) { w.idx++; continue; }
+      const sp = walkSpeedAt((w.x + p[0]) / 2, (w.y + p[1]) / 2), mv = step * sp;
+      if (mv >= d) { w.x = p[0]; w.y = p[1]; w.idx++; step -= d / sp; } else { w.x += dx / d * mv; w.y += dy / d * mv; step = 0; }
+    }
+    w.phase += dt * 9;
+    if (w.idx >= w.pts.length - 1) walkers.splice(k, 1);
+  }
+}
+function spawnShip(force) {
+  const ports = activePorts(); if (!ports.length) return;
+  if (!force && ships.length >= Math.min(4, ports.length * 2)) return;
+  const p = pick(ports), px = p % W, py = (p / W) | 0;
+  const dock = nbr4(p).find(j => M.sea[j]); if (dock == null) return;
+  const prev = new Int32Array(N).fill(-2), q = [dock]; prev[dock] = -1; let head = 0; const edges = [];
+  while (head < q.length) {
+    const i = q[head++], x = i % W, y = (i / W) | 0;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edges.push(i);
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      if (!ox && !oy) continue; const xx = x + ox, yy = y + oy; if (!inB(xx, yy)) continue;
+      const j = yy * W + xx; if (prev[j] !== -2 || !M.sea[j]) continue;
+      if (ox && oy && (!M.sea[y * W + xx] || !M.sea[yy * W + x])) continue;
+      prev[j] = i; q.push(j);
+    }
+  }
+  if (!edges.length) return;
+  const e = pick(edges); const pts = []; let k = e;
+  while (k !== -1) { pts.push([k % W + 0.5, ((k / W) | 0) + 0.5]); k = prev[k]; }
+  const ex = e % W, ey = (e / W) | 0;
+  const off = [ex === 0 ? -2.5 : ex === W - 1 ? 2.5 : 0, ey === 0 ? -2.5 : ey === H - 1 ? 2.5 : 0];
+  pts.unshift([pts[0][0] + off[0], pts[0][1] + off[1]]);
+  // moor alongside the pier: a little toward the port from the dock tile's centre
+  const dk = pts[pts.length - 1]; dk[0] += (px + 0.5 - dk[0]) * 0.3; dk[1] += (py + 0.5 - dk[1]) * 0.3;
+  ships.push({ pts, idx: 0, x: pts[0][0], y: pts[0][1], ang: 0, state: 'in', wait: 0, port: p, oar: Math.random() * 6 });
+}
+function updateShips(dt) {
+  for (let k = ships.length - 1; k >= 0; k--) {
+    const s = ships[k]; s.oar += dt * 6;
+    if (s.state === 'dock') { s.wait -= dt; if (s.wait <= 0) { s.pts.reverse(); s.idx = 0; s.state = 'out'; } continue; }
+    let step = dt * 1.5, guard = 0;
+    while (step > 0 && s.idx < s.pts.length - 1 && guard++ < 20) {
+      const p = s.pts[s.idx + 1], dx = p[0] - s.x, dy = p[1] - s.y, d = Math.hypot(dx, dy);
+      if (d < 1e-6) { s.idx++; continue; }
+      const target = Math.atan2(dy, dx); let da = target - s.ang;
+      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      s.ang += da * Math.min(1, dt * 4);
+      if (step >= d) { s.x = p[0]; s.y = p[1]; s.idx++; step -= d; } else { s.x += dx / d * step; s.y += dy / d * step; step = 0; }
+    }
+    if (s.idx >= s.pts.length - 1) {
+      if (s.state === 'in') { s.state = 'dock'; s.wait = 4 + Math.random() * 3; }
+      else ships.splice(k, 1);
+    }
+  }
+}
+function puff(x, y, type) {
+  if (particles.length > 160) particles.shift();
+  const dust = type === 'dust';
+  particles.push({ x, y, vx: dust ? (Math.random() - 0.5) * 20 : 4 + Math.random() * 3, vy: dust ? -5 - Math.random() * 10 : -7 - Math.random() * 3,
+    life: 0, max: dust ? 0.9 : 3 + Math.random() * 1.5, r: dust ? 2 + Math.random() * 2 : 1.6, dust });
+}
+function updateParticles(dt) {
+  for (let k = particles.length - 1; k >= 0; k--) {
+    const p = particles[k]; p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * (p.dust ? 4 : 1.6);
+    if (p.life >= p.max) particles.splice(k, 1);
+  }
+}
+let walkerTimer = 0, shipTimer = 6, smokeTimer = 0;
+function ambientSpawns(gdt) {
+  walkerTimer -= gdt;
+  const maxW = Math.min(90, 3 + Math.floor(S.res.pop / 2.5));
+  if (walkerTimer <= 0) { walkerTimer = 0.35 + Math.random() * 0.4; if (walkers.length < maxW) spawnWalker(); }
+  shipTimer -= gdt;
+  if (shipTimer <= 0) { shipTimer = 10 + Math.random() * 14; spawnShip(false); }
+  smokeTimer -= gdt;
+  if (smokeTimer <= 0) {
+    smokeTimer = S.season === 3 ? 0.12 : 0.25;
+    const homes = D.list[BT.OIKOS];
+    if (homes.length) { const i = pick(homes); puff((i % W) * TS + 22.5, ((i / W) | 0) * TS + 1.5, 'smoke'); }
+    if (D.list[BT.TIMBER].length && Math.random() < 0.3) { const i = pick(D.list[BT.TIMBER]); puff((i % W) * TS + 22, ((i / W) | 0) * TS + 16, 'smoke'); }
+  }
+}
+
+/* =====================================================================
+   Canvas, camera
+   ===================================================================== */
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let vw = 0, vh = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2); vw = window.innerWidth; vh = window.innerHeight;
+  canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+}
+window.addEventListener('resize', resize); resize();
+const cam = { x: W * TS / 2, y: H * TS / 2, zoom: 1.3, tx: W * TS / 2, ty: H * TS / 2, tz: 1.3, anchor: null };
+function screenToWorld(sx, sy) { return { x: (sx - vw / 2) / cam.zoom + cam.x, y: (sy - vh / 2) / cam.zoom + cam.y }; }
+function clampCam() {
+  cam.tx = clamp(cam.tx, 0, W * TS); cam.ty = clamp(cam.ty, 0, H * TS);
+  cam.x = clamp(cam.x, 0, W * TS); cam.y = clamp(cam.y, 0, H * TS);
+}
+function centerOnAgora(instant) {
+  const ag = D && D.list[BT.AGORA];
+  let x = W * TS / 2, y = H * TS / 2;
+  if (ag && ag.length) { x = (ag[0] % W + 0.5) * TS; y = (((ag[0] / W) | 0) + 0.5) * TS; }
+  else if (!instant) toast('No Agora yet — build one (key 3).', true);
+  cam.tx = x; cam.ty = y; cam.anchor = null;
+  if (instant) { cam.x = x; cam.y = y; cam.zoom = cam.tz = 1.3; }
+}
+function zoomAt(sx, sy, f) {
+  const p = screenToWorld(sx, sy);
+  cam.tz = clamp(cam.tz * f, ZMIN, ZMAX);
+  cam.anchor = { sx, sy, wx: p.x, wy: p.y };
+}
+const keys = {};
+function updateCamera(dt) {
+  let kx = 0, ky = 0;
+  if (keys.left) kx -= 1; if (keys.right) kx += 1; if (keys.up) ky -= 1; if (keys.down) ky += 1;
+  if (kx || ky) { const sp = 650 / cam.zoom * dt, n = Math.hypot(kx, ky); cam.tx += kx / n * sp; cam.ty += ky / n * sp; cam.anchor = null; }
+  const k = 1 - Math.exp(-dt * 12);
+  cam.zoom += (cam.tz - cam.zoom) * k;
+  if (Math.abs(cam.tz - cam.zoom) < 0.0005) cam.zoom = cam.tz;
+  if (cam.anchor) {
+    const a = cam.anchor;
+    cam.x = cam.tx = a.wx - (a.sx - vw / 2) / cam.zoom;
+    cam.y = cam.ty = a.wy - (a.sy - vh / 2) / cam.zoom;
+    if (cam.zoom === cam.tz) cam.anchor = null;
+  } else {
+    cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k;
+  }
+  clampCam();
+}
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+const glowSprite = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,215,130,1)'); gr.addColorStop(0.3, 'rgba(255,160,60,0.5)'); gr.addColorStop(1, 'rgba(255,120,30,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+})();
+function nightLevel(t) {
+  if (t < 0.06) return 1 - t / 0.06;
+  if (t < 0.6) return 0;
+  if (t < 0.78) return (t - 0.6) / 0.18;
+  return 1;
+}
+function duskLevel(t) { return Math.max(0, 1 - Math.abs(t - 0.66) / 0.1); }
+let hover = null, mouse = null;
+function roadMask(x, y) {
+  const r = (xx, yy) => inB(xx, yy) && isRoad(S.build[yy * W + xx]);
+  return (r(x, y - 1) ? 1 : 0) | (r(x + 1, y) ? 2 : 0) | (r(x, y + 1) ? 4 : 0) | (r(x - 1, y) ? 8 : 0);
+}
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = TCOL[0]; ctx.fillRect(0, 0, vw, vh);
+  ctx.save();
+  ctx.translate(vw / 2, vh / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
+  const tl = screenToWorld(0, 0), br = screenToWorld(vw, vh);
+  const x0 = Math.floor(tl.x / TS) - 1, y0 = Math.floor(tl.y / TS) - 1, x1 = Math.ceil(br.x / TS) + 1, y1 = Math.ceil(br.y / TS) + 1;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(terrainCanvas, 0, 0);
+  // waves
+  const sparse = cam.zoom < 0.8;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.1; ctx.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const water = !inB(x, y) || TERR[M.terrain[y * W + x]].water; if (!water) continue;
+    const h = tileHash(x, y); if (sparse && h < 0.5) continue;
+    const ph = realT * 1.1 + h * 6.283; if (Math.sin(ph) < -0.1) continue;
+    const wx = x * TS + 6 + h * 14 + Math.sin(realT * 0.6 + h * 9) * 3, wy = y * TS + 8 + ((h * 7.3) % 1) * 16;
+    ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 3, wy - 2.5, wx + 6, wy); ctx.quadraticCurveTo(wx + 9, wy + 2.5, wx + 12, wy);
+  }
+  ctx.stroke();
+  // shore foam
+  const fo = 1.5 + Math.sin(realT * 1.8) * 1.5;
+  ctx.strokeStyle = `rgba(255,255,255,${0.35 + 0.15 * Math.sin(realT * 1.8)})`; ctx.lineWidth = 1.6; ctx.beginPath();
+  for (const s of M.shore) {
+    if (s[0] < x0 - 1 || s[0] > x1 + 1 || s[1] < y0 - 1 || s[1] > y1 + 1) continue;
+    ctx.moveTo(s[0] * TS + s[4] * fo, s[1] * TS + s[5] * fo); ctx.lineTo(s[2] * TS + s[4] * fo, s[3] * TS + s[5] * fo);
+  }
+  ctx.stroke();
+  // ships
+  for (const s of ships) drawShip(s);
+  // buildings
+  const cx0 = Math.max(0, x0), cy0 = Math.max(0, y0), cx1 = Math.min(W - 1, x1), cy1 = Math.min(H - 1, y1);
+  for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) {
+    const i = y * W + x, t = S.build[i]; if (!t) continue;
+    const o = { h: tileHash(x, y), season: S.season, time: realT };
+    if (isRoad(t)) o.mask = roadMask(x, y);
+    if (t === BT.PORT) o.dir = seaDir(M, x, y);
+    drawBuilding(ctx, t, x * TS, y * TS, TS, o);
+    if (S.disabled[i]) {
+      ctx.fillStyle = 'rgba(30,20,10,0.45)'; ctx.fillRect(x * TS, y * TS, TS, TS);
+      ctx.strokeStyle = '#d24a35'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(x * TS + 8, y * TS + 8); ctx.lineTo(x * TS + 24, y * TS + 24); ctx.moveTo(x * TS + 24, y * TS + 8); ctx.lineTo(x * TS + 8, y * TS + 24); ctx.stroke();
+    }
+    if (!isRoad(t) && !D.conn[i]) {
+      ctx.fillStyle = '#a3352a'; circ(ctx, x * TS + 27, y * TS + 5, 3.6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(x * TS + 25, y * TS + 4.3, 4, 1.4);
+    }
+  }
+  // walkers
+  for (const w of walkers) drawWalker(w);
+  // particles
+  for (const p of particles) {
+    const a = (1 - p.life / p.max) * (p.dust ? 0.5 : 0.35);
+    ctx.fillStyle = p.dust ? `rgba(190,160,110,${a})` : `rgba(235,232,225,${a})`;
+    circ(ctx, p.x, p.y, p.r);
+  }
+  // grid
+  if (S.showGrid || cam.zoom > 2.2) {
+    ctx.strokeStyle = 'rgba(40,30,15,0.12)'; ctx.lineWidth = 1 / cam.zoom; ctx.beginPath();
+    for (let x = cx0; x <= cx1 + 1; x++) { ctx.moveTo(x * TS, cy0 * TS); ctx.lineTo(x * TS, (cy1 + 1) * TS); }
+    for (let y = cy0; y <= cy1 + 1; y++) { ctx.moveTo(cx0 * TS, y * TS); ctx.lineTo((cx1 + 1) * TS, y * TS); }
+    ctx.stroke();
+  }
+  drawHover();
+  ctx.restore();
+  // lighting
+  const se = SEASONS[S.season].tint, night = nightLevel(S.seasonT), dusk = duskLevel(S.seasonT);
+  ctx.fillStyle = rgb(se[0], se[1], se[2], se[3]); ctx.fillRect(0, 0, vw, vh);
+  if (dusk > 0) { ctx.fillStyle = `rgba(255,120,50,${0.13 * dusk})`; ctx.fillRect(0, 0, vw, vh); }
+  if (night > 0) { ctx.fillStyle = `rgba(12,22,58,${0.45 * night})`; ctx.fillRect(0, 0, vw, vh); }
+  if (night > 0.05) drawGlows(night, cx0, cy0, cx1, cy1);
+}
+function drawGlows(night, cx0, cy0, cx1, cy1) {
+  ctx.save();
+  ctx.translate(vw / 2, vh / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
+  ctx.globalCompositeOperation = 'lighter';
+  const g = (x, y, r, a) => { ctx.globalAlpha = a; ctx.drawImage(glowSprite, x - r, y - r, r * 2, r * 2); };
+  for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) {
+    const i = y * W + x, t = S.build[i]; if (!t || isRoad(t)) continue;
+    const px = x * TS, py = y * TS, fl = 0.85 + 0.15 * Math.sin(realT * 13 + i);
+    if (t === BT.TEMPLE) { g(px + 1.2, py + 18.5, 16, 0.7 * night * fl); g(px + 30.8, py + 18.5, 16, 0.7 * night * fl); }
+    else if (t === BT.AGORA) { g(px + 3, py + 13, 14, 0.6 * night * fl); g(px + 29, py + 13, 14, 0.6 * night * fl); g(px + 16, py + 22, 10, 0.35 * night); }
+    else if (t === BT.PORT && !S.disabled[i]) g(px + 16, py + 22, 14, 0.6 * night * fl);
+    else if (t === BT.OIKOS && tileHash(x, y) > 0.35) { g(px + 8.5, py + 18.5, 7, 0.5 * night); g(px + 23.5, py + 18.5, 7, 0.5 * night); }
+  }
+  for (const s of ships) g((s.x) * TS, (s.y) * TS, 9, 0.5 * night);
+  ctx.restore();
+}
+function drawShip(s) {
+  ctx.save(); ctx.translate(s.x * TS, s.y * TS); ctx.rotate(s.ang);
+  const moving = s.state !== 'dock';
+  if (moving) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(-11, 0); ctx.lineTo(-22, -5); ctx.moveTo(-11, 0); ctx.lineTo(-22, 5); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(1.5, 2, 12, 3.6, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4f3b26'; ctx.lineWidth = 0.8; ctx.beginPath();
+  const sw = moving ? Math.sin(s.oar) * 2 : 0;
+  for (let k = -6; k <= 6; k += 3) { ctx.moveTo(k, -2.5); ctx.lineTo(k + sw, -7); ctx.moveTo(k, 2.5); ctx.lineTo(k + sw, 7); }
+  ctx.stroke();
+  ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.moveTo(-11, 0); ctx.quadraticCurveTo(-8, -3.6, 4, -3.4); ctx.quadraticCurveTo(10, -3, 12, 0); ctx.quadraticCurveTo(10, 3, 4, 3.4); ctx.quadraticCurveTo(-8, 3.6, -11, 0); ctx.fill();
+  ctx.fillStyle = '#a8773a'; ctx.beginPath(); ctx.moveTo(12, -0.8); ctx.lineTo(15, 0); ctx.lineTo(12, 0.8); ctx.fill();
+  ctx.fillStyle = '#9c7a52'; ctx.fillRect(-8, -1.6, 16, 3.2);
+  ctx.fillStyle = '#f6efdc'; ctx.fillRect(-0.8, -7, 2.4, 14);
+  ctx.fillStyle = '#b5523b'; ctx.fillRect(-0.8, -2.5, 2.4, 1.4); ctx.fillRect(-0.8, 1.1, 2.4, 1.4);
+  ctx.fillStyle = '#1f2f4a'; circ(ctx, 9, -1.6, 0.7); circ(ctx, 9, 1.6, 0.7);
+  ctx.restore();
+}
+function drawWalker(w) {
+  const pts = w.pts, nx = pts[Math.min(w.idx + 1, pts.length - 1)];
+  let dx = nx[0] - w.x, dy = nx[1] - w.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+  const x = (w.x - dy * w.lane) * TS, y = (w.y + dx * w.lane) * TS;
+  const bob = Math.abs(Math.sin(w.phase)) * 0.9;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y + 1.5, 2.6, 1.1, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = w.color; ctx.beginPath();
+  ctx.moveTo(x - 1.9, y + 1); ctx.lineTo(x + 1.9, y + 1); ctx.lineTo(x + 1.4, y - 4 - bob); ctx.lineTo(x - 1.4, y - 4 - bob); ctx.fill();
+  if (w.kind === 'pilgrim') { ctx.fillStyle = '#a8773a'; ctx.fillRect(x - 1.4, y - 2.6 - bob, 2.8, 0.7); }
+  ctx.fillStyle = w.skin; circ(ctx, x, y - 5.4 - bob, 1.45);
+  if (w.kind === 'trader') { ctx.fillStyle = '#9a5a32'; ctx.beginPath(); ctx.ellipse(x + 2.6, y - 3.2 - bob, 1.2, 1.9, 0, 0, 7); ctx.fill(); }
+  else if (w.kind === 'worker') { ctx.strokeStyle = '#5a4632'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x + 2, y - 0.5 - bob); ctx.lineTo(x + 2.8, y - 5.5 - bob); ctx.stroke(); }
+}
+function drawRadius(cx, cy, r, col) {
+  ctx.fillStyle = col; ctx.fillRect((cx - r) * TS, (cy - r) * TS, (2 * r + 1) * TS, (2 * r + 1) * TS);
+  ctx.strokeStyle = col.replace(/[\d.]+\)$/, '0.6)'); ctx.lineWidth = 1.5 / cam.zoom; ctx.setLineDash([6 / cam.zoom, 4 / cam.zoom]);
+  ctx.strokeRect((cx - r) * TS, (cy - r) * TS, (2 * r + 1) * TS, (2 * r + 1) * TS); ctx.setLineDash([]);
+}
+function drawHover() {
+  if (!hover || !inB(hover.x, hover.y) || (ptr && ptr.moved)) return;
+  const { x, y } = hover, i = y * W + x, cur = S.build[i];
+  let col = 'rgba(255,248,225,0.95)';
+  if (typeof tool === 'number') {
+    const chk = placeCheck(tool, x, y);
+    if (tool === BT.AGORA) drawRadius(x, y, AGORA_R, 'rgba(207,157,85,0.12)');
+    if (tool === BT.TEMPLE) drawRadius(x, y, TEMPLE_R, 'rgba(58,134,180,0.12)');
+    if (!cur || chk.ok) {
+      ctx.globalAlpha = chk.ok ? 0.7 : 0.4;
+      const o = { h: tileHash(x, y), season: S.season, time: realT };
+      if (isRoad(tool)) o.mask = roadMask(x, y);
+      if (tool === BT.PORT) o.dir = seaDir(M, x, y);
+      drawBuilding(ctx, tool, x * TS, y * TS, TS, o);
+      ctx.globalAlpha = 1;
+    }
+    col = chk.ok ? 'rgba(120,220,90,0.95)' : 'rgba(240,80,60,0.95)';
+  } else if (tool === 'demolish') {
+    col = cur ? 'rgba(240,80,60,0.95)' : 'rgba(255,248,225,0.6)';
+    if (cur) { ctx.fillStyle = 'rgba(200,40,30,0.3)'; ctx.fillRect(x * TS, y * TS, TS, TS); }
+  } else if (cur === BT.AGORA) drawRadius(x, y, AGORA_R, 'rgba(207,157,85,0.12)');
+  else if (cur === BT.TEMPLE) drawRadius(x, y, TEMPLE_R, 'rgba(58,134,180,0.12)');
+  ctx.strokeStyle = col; ctx.lineWidth = 2 / cam.zoom;
+  ctx.strokeRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2);
+}
+
+/* =====================================================================
+   HUD
+   ===================================================================== */
+const RES_TIPS = {
+  pop: () => `<h4>Population</h4><p>Citizens / housing capacity.</p><p>Workers ${D.workers} · Jobs ${D.jobs} · Staffing ${Math.round(D.staffing * 100)}%</p><p class="muted">Workers fill farms first, then Temples, Ports, the Agora and materials. Grows when there is food, free housing and happiness ≥ 40.</p>`,
+  food: () => `<h4>Food</h4><p>Citizens eat 0.5 each per season (${(S.res.pop * 0.5).toFixed(1)} now).</p><p class="muted">Wheat Farms and Olive Groves. Winter harvests are poor — stockpile!</p>`,
+  timber: () => '<h4>Timber</h4><p>Beams for houses, farms and ships.</p><p class="muted">Produced by Timber Camps on wooded hills.</p>',
+  marble: () => '<h4>Marble</h4><p>For the Agora, Temples and Stone Roads.</p><p class="muted">Produced by Marble Quarries on rocky outcrops.</p>',
+  dr: () => `<h4>Drachmae</h4><p>Treasury. Income from taxes (scaled by happiness and Agoras), olive oil and Trading Ports.</p><p>Upkeep per season: ${totalUpkeep()} dr.</p>`,
+  happy: () => `<h4>Happiness</h4><p>Raised by Oikoi near an Agora/Temple, full granaries, festivals and divine favor; lowered by famine, overcrowding and debt.</p><p class="muted">Below 25 citizens emigrate.</p>`,
+  favor: () => `<h4>Divine Favor</h4><p>Temples add favor each season; it slowly fades otherwise.</p><p><span class="ok">≥ 65: blessings</span> of Athena, Poseidon and Demeter. <span class="no">&lt; 30: their wrath.</span></p>`
+};
+function totalUpkeep() { let u = 0; for (let i = 0; i < N; i++) if (S.build[i]) u += DEFS[S.build[i]].upkeep || 0; return u; }
+function setRes(id, val, delta, warn) {
+  const el = $('r-' + id); if (!el) return;
+  el.querySelector('b').textContent = val;
+  const sm = el.querySelector('small');
+  if (delta && Math.abs(delta) >= 0.5) { sm.textContent = (delta > 0 ? '+' : '−') + fmt(Math.abs(delta)); sm.className = delta > 0 ? 'up' : 'down'; }
+  else { sm.textContent = ''; sm.className = ''; }
+  el.classList.toggle('warn', !!warn);
+}
+function updateHUD() {
+  if (!S || !D) return;
+  const r = S.res, dl = S.delta || {};
+  setRes('pop', `${fmt(r.pop)}/${fmt(D.housing)}`, dl.pop, r.pop > D.housing);
+  setRes('food', fmt(r.food), dl.food, r.food < r.pop * 0.5);
+  setRes('timber', fmt(r.timber), dl.timber);
+  setRes('marble', fmt(r.marble), dl.marble);
+  setRes('dr', fmt(r.dr), dl.dr, r.dr < 0);
+  setRes('happy', Math.round(S.happy) + '%', dl.happy, S.happy < 30);
+  setRes('favor', Math.round(S.favor), dl.favor, S.favor < 30);
+  const nm = $('polisName'); if (nm.textContent !== S.name) nm.textContent = S.name;
+  document.title = `${S.name} — Polis`;
+  const night = nightLevel(S.seasonT) > 0.5;
+  $('date').firstChild.textContent = `Year ${S.year} · ${SEASONS[S.season].name} ${night ? '☾' : '☀'}`;
+  for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', +b.dataset.speed === S.speed);
+  for (const b of document.querySelectorAll('.tool')) {
+    const t = b.dataset.tool; b.classList.toggle('active', String(tool) === t);
+    if (/^\d+$/.test(t)) b.classList.toggle('poor', !!missingCost(DEFS[+t].cost));
+  }
+}
+
+/* ---------- Build bar ---------- */
+function buildTip(def) {
+  const prod = def.prod ? Object.entries(def.prod).map(([k, v]) => `+${v} ${RES_NAMES[k].toLowerCase()}`).join(', ') + ' / season' : '';
+  const lack = missingCost(def.cost);
+  return `<h4>${esc(def.name)} <span class="muted">[${def.key}]</span></h4><p>${esc(def.desc)}</p><hr>` +
+    `<div class="row"><span>Cost</span><b class="${lack ? 'no' : ''}">${esc(costText(def.cost))}</b></div>` +
+    `<div class="row"><span>Upkeep</span><b>${def.upkeep ? def.upkeep + ' dr. / season' : 'none'}</b></div>` +
+    (def.jobs ? `<div class="row"><span>Workers</span><b>${def.jobs}</b></div>` : '') +
+    (def.housing ? `<div class="row"><span>Housing</span><b>${def.housing}+</b></div>` : '') +
+    (prod ? `<div class="row"><span>Output</span><b>${esc(prod)}</b></div>` : '') +
+    `<div class="row"><span>Terrain</span><b>${esc(def.terrain.map(k => TERR[k].name).join(', '))}</b></div>` +
+    (def.rule ? `<hr><p class="muted">${esc(def.rule)}</p>` : '') +
+    (lack ? `<p class="no">${esc(lack)}</p>` : '');
+}
+function setupBuildBar() {
+  const bar = $('build');
+  const mk = (toolId, label, key, iconFn, tipFn) => {
+    const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = String(toolId);
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = key; b.appendChild(k);
+    iconFn(b);
+    const l = document.createElement('span'); l.textContent = label; b.appendChild(l);
+    b.addEventListener('click', () => setTool(toolId));
+    b._tip = tipFn;
+    bar.appendChild(b);
+  };
+  const glyph = g => b => { const s = document.createElement('span'); s.className = 'gl'; s.textContent = g; b.appendChild(s); };
+  mk('inspect', 'Inspect', 'Q', glyph('🔍'), () => '<h4>Inspect</h4><p>Hover tiles and buildings to see details, output and bonuses.</p><p class="muted">Q / Esc / right-click</p>');
+  mk('demolish', 'Demolish', 'X', glyph('⚒'), () => '<h4>Demolish</h4><p>Clear a tile. Refunds 25% of the Drachmae cost as salvage.</p><p class="muted">Shift+drag to clear many tiles.</p>');
+  const sep = document.createElement('div'); sep.className = 'sep'; bar.appendChild(sep);
+  for (let t = 1; t < DEFS.length; t++) {
+    const def = DEFS[t];
+    mk(t, def.short, def.key, b => {
+      const c = document.createElement('canvas'); c.width = 76; c.height = 76;
+      const g = c.getContext('2d'); g.fillStyle = 'rgba(159,179,91,0.35)'; g.fillRect(0, 0, 76, 76);
+      drawBuilding(g, t, 6, 6, 64, { h: 0.3, season: 1, mask: 10, dir: 2, time: 0 });
+      b.appendChild(c);
+    }, () => buildTip(def));
+  }
+}
+function setTool(t) {
+  tool = t; updateHUD(); refreshTip(true);
+  canvas.style.cursor = t === 'demolish' ? 'not-allowed' : t === 'inspect' ? 'default' : 'crosshair';
+}
+
+/* ---------- Tooltip ---------- */
+const tipEl = $('tip');
+let tipSource = null, tipTimer = 0;
+function showTip(html, x, y) {
+  tipEl.innerHTML = html; tipEl.style.display = 'block';
+  const r = tipEl.getBoundingClientRect();
+  let tx = x + 16, ty = y + 18;
+  if (tx + r.width > vw - 6) tx = x - r.width - 12;
+  if (ty + r.height > vh - 6) ty = y - r.height - 12;
+  tipEl.style.left = Math.max(6, tx) + 'px'; tipEl.style.top = Math.max(6, ty) + 'px';
+}
+function hideTip() { tipEl.style.display = 'none'; tipSource = null; }
+function tileTip(x, y) {
+  const i = y * W + x, ter = M.terrain[i], t = S.build[i];
+  let h = '';
+  if (typeof tool === 'number') {
+    const def = DEFS[tool], chk = placeCheck(tool, x, y);
+    h += `<h4>${esc(def.name)}</h4><div class="row"><span>Cost</span><b>${esc(costText(def.cost))}</b></div><div class="row"><span>Upkeep</span><b>${def.upkeep ? def.upkeep + ' dr./season' : 'none'}</b></div>`;
+    h += chk.ok ? '<p class="ok">✓ Can build here — click to place</p>' : `<p class="no">✗ ${esc(chk.why)}</p>`;
+    if (tool === BT.OIKOS && chk.ok) {
+      const nA = D.list[BT.AGORA].some(j => Math.max(Math.abs(j % W - x), Math.abs(((j / W) | 0) - y)) <= AGORA_R);
+      const nT = D.list[BT.TEMPLE].some(j => Math.max(Math.abs(j % W - x), Math.abs(((j / W) | 0) - y)) <= TEMPLE_R);
+      h += `<p>Housing ${5 + (nA ? 3 : 0) + (nT ? 2 : 0)} <span class="muted">(${nA ? '+3 Agora' : 'no Agora nearby'}, ${nT ? '+2 Temple' : 'no Temple nearby'})</span></p>`;
+    }
+    if (chk.ok && !isRoad(tool) && tool !== BT.AGORA && !nbr4(i).some(j => (isRoad(S.build[j]) && D.conn[j]) || S.build[j] === BT.AGORA))
+      h += '<p class="muted">⚠ Not beside a road to the Agora — will work at 50%.</p>';
+    if (tool === BT.ROAD || tool === BT.STONE) h += '<p class="muted">Shift+drag to paint a line.</p>';
+    h += `<hr><p class="muted">${esc(TERR[ter].name)} (${x}, ${y})</p>`;
+    return h;
+  }
+  if (!t) return `<h4>${esc(TERR[ter].name)}</h4><p class="muted">Tile (${x}, ${y})${M.sea[i] ? ' — open sea' : ''}</p>` +
+    ({ [TR.PLAINS]: '<p>Good for farms, groves, houses, Agora.</p>', [TR.HILLS]: '<p>Timber Camps, Olive Groves, houses.</p>',
+       [TR.MARBLE]: '<p>Marble Quarries and Temples.</p>', [TR.SAND]: '<p>Ports (by the sea), houses, Agora.</p>' }[ter] || '');
+  const def = DEFS[t];
+  h += `<h4>${esc(def.name)}</h4><p class="muted">${esc(TERR[ter].name)} (${x}, ${y})</p>`;
+  if (!isRoad(t)) h += D.conn[i] ? '<p class="ok">✓ Connected to the Agora</p>' : '<p class="no">✗ Not connected to an Agora by road — 50% output</p>';
+  else h += D.conn[i] ? '<p class="ok">✓ Part of the Agora road network</p>' : '<p class="muted">Not linked to an Agora</p>';
+  if (t === BT.OIKOS && D.oikos[i]) { const o = D.oikos[i]; h += `<p>Houses ${o.cap} <span class="muted">(base 5${o.nA ? ', +3 Agora' : ''}${o.nT ? ', +2 Temple' : ''})</span></p>`; }
+  if (def.prod) {
+    if (S.disabled[i]) h += `<p class="no">Wrecked by storm — idle for ${S.disabled[i]} more season(s)</p>`;
+    const p = prodOf(i, S.season), parts = [];
+    for (const k in p) if (p[k] > 0.05) parts.push(`${p[k].toFixed(1)} ${RES_NAMES[k].toLowerCase()}`);
+    h += `<p>Output this ${SEASONS[S.season].name.toLowerCase()}: <b>${parts.join(', ') || 'nothing'}</b></p><p class="muted">Workers ${Math.round(D.staff[i] * def.jobs)} / ${def.jobs}</p>`;
+  }
+  if (def.upkeep) h += `<p class="muted">Upkeep ${def.upkeep} dr. / season</p>`;
+  if (t === BT.AGORA || t === BT.TEMPLE) h += `<p class="muted">${esc(def.rule)}</p>`;
+  return h;
+}
+function refreshTip(force) {
+  if (tipSource && tipSource.el) return;
+  if (!hover || !inB(hover.x, hover.y) || !mouse || (ptr && ptr.moved)) { if (!tipSource || !tipSource.el) hideTip(); return; }
+  if (!force && tipSource && tipSource.tile === hover.x + ',' + hover.y && performance.now() - tipTimer < 400) return;
+  tipSource = { tile: hover.x + ',' + hover.y }; tipTimer = performance.now();
+  showTip(tileTip(hover.x, hover.y), mouse.x, mouse.y);
+}
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('[data-tip], .tool, .res');
+  if (!el) return;
+  let html;
+  if (el._tip) html = el._tip();
+  else if (el.classList.contains('res')) html = RES_TIPS[el.id.slice(2)]();
+  else html = '<p>' + esc(el.dataset.tip) + '</p>';
+  tipSource = { el };
+  const r = el.getBoundingClientRect();
+  showTip(html, r.left, r.bottom - 8);
+});
+document.addEventListener('mouseout', e => {
+  if (tipSource && tipSource.el && (!e.relatedTarget || !tipSource.el.contains(e.relatedTarget))) hideTip();
+});
+
+/* =====================================================================
+   Input
+   ===================================================================== */
+let ptr = null;
+function updateHover() {
+  if (!mouse) { hover = null; return; }
+  const p = screenToWorld(mouse.x, mouse.y);
+  hover = { x: Math.floor(p.x / TS), y: Math.floor(p.y / TS) };
+}
+function applyTool(x, y, painting) {
+  if (!inB(x, y)) return;
+  if (tool === 'demolish') demolish(x, y, painting);
+  else if (typeof tool === 'number') {
+    const r = place(tool, x, y, painting);
+    if (painting && !r.ok && !r.same && !ptr.warned) { ptr.warned = true; toast(r.why, true); }
+  }
+}
+canvas.addEventListener('pointerdown', e => {
+  if (modalOpen()) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  mouse = { x: e.clientX, y: e.clientY }; updateHover();
+  ptr = { id: e.pointerId, button: e.button, sx: e.clientX, sy: e.clientY, camX: cam.x, camY: cam.y, moved: false, paint: false, last: '', warned: false };
+  if (e.button === 0 && e.shiftKey && (tool === 'demolish' || isRoad(tool)) && hover) {
+    ptr.paint = true; ptr.last = hover.x + ',' + hover.y; applyTool(hover.x, hover.y, true);
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  mouse = { x: e.clientX, y: e.clientY }; updateHover();
+  if (ptr && ptr.id === e.pointerId) {
+    const dx = e.clientX - ptr.sx, dy = e.clientY - ptr.sy;
+    if (ptr.paint) {
+      const key = hover.x + ',' + hover.y; if (key !== ptr.last) { ptr.last = key; applyTool(hover.x, hover.y, true); }
+    } else {
+      if (!ptr.moved && Math.hypot(dx, dy) > 5) { ptr.moved = true; cam.anchor = null; canvas.classList.add('panning'); hideTip(); }
+      if (ptr.moved) { cam.x = cam.tx = ptr.camX - dx / cam.zoom; cam.y = cam.ty = ptr.camY - dy / cam.zoom; clampCam(); }
+    }
+  }
+  refreshTip(false);
+});
+function endPointer(e, cancelled) {
+  if (!ptr || ptr.id !== e.pointerId) return;
+  if (!cancelled && !ptr.moved && !ptr.paint && hover) {
+    if (ptr.button === 0) applyTool(hover.x, hover.y, false);
+    else if (ptr.button === 2) setTool('inspect');
+  }
+  ptr = null; canvas.classList.remove('panning'); refreshTip(true);
+}
+canvas.addEventListener('pointerup', e => endPointer(e, false));
+canvas.addEventListener('pointercancel', e => endPointer(e, true));
+canvas.addEventListener('pointerleave', () => { if (!ptr) { mouse = null; hover = null; if (!tipSource || !tipSource.el) hideTip(); } });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  zoomAt(e.clientX, e.clientY, Math.exp(-clamp(dy, -300, 300) * 0.0018));
+}, { passive: false });
+
+const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+window.addEventListener('keydown', e => {
+  if (modalOpen()) {
+    if (e.key === 'Escape') closeModal();
+    else if (e.key === 'Enter') { e.preventDefault(); $('modalOk').click(); }
+    return;
+  }
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); return; }
+  const k = e.key;
+  if (/^[0-9]$/.test(k)) { setTool(k === '0' ? 10 : +k); return; }
+  switch (k.toLowerCase()) {
+    case 'x': setTool('demolish'); break;
+    case 'q': case 'escape': setTool('inspect'); break;
+    case ' ': e.preventDefault(); setSpeed(S.speed ? 0 : (prevSpeed || 1)); break;
+    case 'p': setSpeed(S.speed ? 0 : (prevSpeed || 1)); break;
+    case 'c': case 'home': centerOnAgora(false); break;
+    case 'g': S.showGrid = !S.showGrid; break;
+    case 'h': toggleLegend(); break;
+    case 'l': toggleChron(); break;
+    case '+': case '=': zoomAt(vw / 2, vh / 2, 1.25); break;
+    case '-': case '_': zoomAt(vw / 2, vh / 2, 0.8); break;
+    case ',': case '<': stepSpeed(-1); break;
+    case '.': case '>': stepSpeed(1); break;
+  }
+});
+window.addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const SPEEDS = [0, 1, 2, 4];
+function setSpeed(s) { if (S.speed) prevSpeed = S.speed; S.speed = s; if (s) prevSpeed = s; updateHUD(); }
+function stepSpeed(d) { const i = SPEEDS.indexOf(S.speed); setSpeed(SPEEDS[clamp(i + d, 0, 3)]); }
+for (const b of document.querySelectorAll('#speed button')) b.addEventListener('click', () => setSpeed(+b.dataset.speed));
+function toggleLegend() { const l = $('legend'); l.style.display = l.style.display === 'none' ? '' : 'none'; }
+function toggleChron() { const c = $('chron'); c.classList.toggle('collapsed'); $('chronToggle').textContent = c.classList.contains('collapsed') ? '+' : '–'; }
+$('legendClose').addEventListener('click', toggleLegend);
+$('btnHelp').addEventListener('click', toggleLegend);
+$('chronToggle').addEventListener('click', toggleChron);
+$('btnCenter').addEventListener('click', () => centerOnAgora(false));
+$('btnExport').addEventListener('click', exportSave);
+$('btnImport').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (f.size > MAX_IMPORT_BYTES) { toast('Import failed: the file is too large to be a Polis save.', true); return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const res = importText(typeof rd.result === 'string' ? rd.result : '');
+    if (res.ok) toast(`Loaded ${S.name} — Year ${S.year}`); else toast('Import failed: ' + res.error, true);
+  };
+  rd.onerror = () => toast('Import failed: the file could not be read.', true);
+  rd.readAsText(f);
+});
+
+/* ---------- Modal (rename / new map) ---------- */
+let modalOk = null;
+function modalOpen() { return !$('modalWrap').hidden; }
+function openModal(title, bodyNodes, okText, onOk) {
+  $('modalTitle').textContent = title;
+  const body = $('modalBody'); body.textContent = '';
+  for (const n of bodyNodes) body.appendChild(n);
+  const err = document.createElement('div'); err.className = 'err'; err.id = 'modalErr'; body.appendChild(err);
+  $('modalOk').textContent = okText; modalOk = onOk;
+  $('modalWrap').hidden = false; hideTip();
+  const inp = body.querySelector('input'); if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 0);
+}
+function closeModal() { $('modalWrap').hidden = true; modalOk = null; }
+$('modalCancel').addEventListener('click', closeModal);
+$('modalOk').addEventListener('click', () => { if (modalOk) { const err = modalOk(); if (err) $('modalErr').textContent = err; else closeModal(); } });
+$('modalWrap').addEventListener('pointerdown', e => { if (e.target === $('modalWrap')) closeModal(); });
+function field(label, id, value, max) {
+  const l = document.createElement('label'); l.textContent = label; l.htmlFor = id;
+  const i = document.createElement('input'); i.type = 'text'; i.id = id; i.value = value; i.maxLength = max; i.autocomplete = 'off'; i.spellcheck = false;
+  return [l, i];
+}
+$('polisName').addEventListener('click', () => {
+  openModal('Rename the Polis', field('Name of your city-state', 'inName', S.name, 32), 'Rename', () => {
+    const v = cleanName($('inName').value); if (!v) return 'Please enter a name.';
+    if (v !== S.name) { const old = S.name; S.name = v; chron(`By decree of the assembly, ${old} is henceforth known as ${v}.`, 'info'); saveLocal(); updateHUD(); }
+    return '';
+  });
+});
+$('btnNew').addEventListener('click', () => {
+  const p = document.createElement('p'); p.textContent = 'Found a new polis on a fresh stretch of coast. Your current city will be replaced (export it first to keep it).';
+  p.style.margin = '0 0 4px';
+  openModal('Found a New Polis', [p, ...field('Polis name', 'inName', pick(POLIS_NAMES), 32), ...field('Map seed (letters, digits, - or _)', 'inSeed', randomSeed(), 32)], 'Found', () => {
+    const n = cleanName($('inName').value); if (!n) return 'Please enter a name.';
+    const s = $('inSeed').value.trim(); if (!SEED_RE.test(s)) return 'Seed must be 1–32 letters, digits, "-" or "_".';
+    newGame(s, n); toast(`${n} is founded (seed ${s}).`); return '';
+  });
+});
+window.addEventListener('beforeunload', saveLocal);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
+
+/* =====================================================================
+   Main loop
+   ===================================================================== */
+let last = performance.now(), hudTimer = 0, loopErrors = 0;
+function frame(now) {
+  try {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; realT += dt;
+    updateCamera(dt); updateHover();
+    const gdt = dt * S.speed;
+    if (gdt > 0) {
+      S.seasonT += gdt / SEASON_SEC;
+      let guard = 0;
+      while (S.seasonT >= 1 && guard++ < 4) { S.seasonT -= 1; simulateSeason(); }
+      if (S.seasonT >= 1) S.seasonT = 0;
+      gameT += gdt;
+      ambientSpawns(gdt); updateWalkers(gdt); updateShips(gdt); updateParticles(gdt);
+    }
+    $('seasonBar').firstChild.style.width = (S.seasonT * 100).toFixed(1) + '%';
+    render();
+    hudTimer += dt;
+    if (hudTimer > 0.5) { hudTimer = 0; updateHUD(); if (!ptr) refreshTip(true); }
+  } catch (err) {
+    if (loopErrors++ < 3) console.error('Polis frame error:', err);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   Boot
+   ===================================================================== */
+function boot() {
+  setupBuildBar();
+  const saved = loadLocal();
+  if (saved.ok) {
+    applyLoaded(saved);
+    chron(`Welcome back to ${S.name}.`, 'info');
+  } else {
+    newGame(randomSeed(), pick(POLIS_NAMES));
+    if (saved.error) chron('An old save in this browser was unreadable and has been set aside; a new polis was founded.', 'bad');
+  }
+  setTool('inspect');
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+// Small debugging/test surface (read-mostly).
+window.Polis = {
+  get state() { return S; }, get derived() { return D; }, get map() { return M; }, get camera() { return cam; },
+  get walkers() { return walkers.length; }, get ships() { return ships.length; },
+  place: (t, x, y) => place(t, x, y, true).ok, demolish: (x, y) => demolish(x, y, true), placeCheck,
+  tick: (n) => { for (let k = 0; k < (n || 1); k++) simulateSeason(); }, serialize, importText, validateSave, newGame, setSpeed, centerOnAgora
+};
+boot();
+})();
+</script>
+</body>
+</html>
