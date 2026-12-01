@@ -28,3 +28,9 @@ Thumbs.db
 .idea/
 *.log
 *.tmp
+
+# ACS runtime state (run dirs, worktrees, checkpoints)
+.acs/
+*.egg-info/
+build/
+dist/
