@@ -125,11 +125,11 @@
             <div class="card-top">
               <div>
                 <h3 class="card-title">ACS v0.4 &mdash; Artifact Command System</h3>
-                <p class="card-subtitle">Autonomous edition &middot; <code>acs</code> Python package</p>
+                <p class="card-subtitle"><code>artifact</code> branch &middot; own <code>acs</code> engine</p>
               </div>
               <div class="badge-group" aria-label="Artifact Command System versions">
                 <span class="badge badge-indigo">Protocol v0.4</span>
-                <span class="badge badge-slate">Package v0.1.0</span>
+                <span class="badge badge-slate">Engine v0.1.0</span>
               </div>
             </div>
 
@@ -138,11 +138,12 @@
               <li>Seven typed commands (<code>INSPECT</code> &hellip; <code>CHECKPOINT</code>) as MCP tools, orchestrated by a cyclic LangGraph with crash-resume.</li>
               <li>Every hypothesis in its own Git worktree; you audit one clean <code>acs/&lt;run&gt;/result</code> branch.</li>
               <li>Exception-only circuit breakers: repeated error hash, search-tree exhaustion, blast-radius opt-in.</li>
+              <li><code>acs install</code> wires it into Claude Code: MCP control server, <code>/acs-run</code> commands, policy guard.</li>
             </ul>
 
             <div class="card-footer">
-              <a class="card-link" href="https://github.com/gocgirardcb/agentic-command-system/blob/main/ACS.md" target="_blank" rel="noopener noreferrer">
-                Read the ACS v0.4 guide <span aria-hidden="true">&rarr;</span>
+              <a class="card-link" href="https://github.com/gocgirardcb/agentic-command-system/tree/artifact" target="_blank" rel="noopener noreferrer">
+                Explore artifact branch <span aria-hidden="true">&rarr;</span>
               </a>
             </div>
           </article>

@@ -10,6 +10,7 @@ Security fixes are maintained for the following active branches:
 | --- | --- | --- |
 | `claude` | Claude / Claude Code Edition | Yes |
 | `gemini` | Gemini / Google Antigravity Edition | Yes |
+| `artifact` | Artifact Command System (autonomous; own `acs` engine, see its `SECURITY.md`) | Yes |
 | `main` | Hub & Docs | Yes |
 
 ## Security Architecture at a Glance
@@ -25,7 +26,7 @@ If you discover a security vulnerability in **ACS (Agentic Command System)**, pl
 1. Use **GitHub Security Advisories** (private vulnerability reporting) on `gocgirardcb/agentic-command-system`:
    `https://github.com/gocgirardcb/agentic-command-system/security/advisories/new`
 2. **Do not** open a public GitHub issue containing exploit details, proof-of-concept payloads, or secrets.
-3. Include a clear description of the issue, affected branch (`claude`, `gemini`, or `main`), and minimal reproduction steps.
+3. Include a clear description of the issue, affected branch (`claude`, `gemini`, `artifact`, or `main`), and minimal reproduction steps.
 
 ### Accidentally Exposed Credentials
 
