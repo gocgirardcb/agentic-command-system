@@ -3,7 +3,7 @@
 * ``JsonlTracer`` - always on; ``.acs/runs/<id>/trace.jsonl`` is the offline source of truth
 * ``LangfuseTracer`` - Langfuse v5 SDK: one trace per run -> ``agent`` observation per DAG node ->
   ``span`` per hypothesis -> ``tool``/``evaluator``/``chain`` children per command, plus scores.
-  Without ``LANGFUSE_PUBLIC_KEY``/``LANGFUSE_SECRET_KEY`` it is not constructed (SDK would no-op anyway).
+  Enabled with ``ACS_LANGFUSE_ENABLED=true``; the SDK reads its own connection settings.
 
 Tracing must never break a run: every exporter call is guarded.
 """
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 from pathlib import Path
@@ -23,15 +22,13 @@ from acs.schemas.state import now_iso
 log = logging.getLogger("acs.trace")
 
 _SECRET_PATTERNS = [
-    re.compile(r"sk-ant-[A-Za-z0-9_\-]{10,}"),
-    re.compile(r"sk-[A-Za-z0-9]{20,}"),
-    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
-    re.compile(r"AKIA[0-9A-Z]{16}"),
-    re.compile(r"(?i)(api[_-]?key|secret|token|password)(\s*[:=]\s*)['\"]?[^\s'\"]{8,}"),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
+    # long mixed-case alphanumeric tokens (credential-shaped); lowercase hex such as commit SHAs is left intact
+    re.compile(r"\b(?=[A-Za-z0-9_\-]*[A-Z])(?=[A-Za-z0-9_\-]*[a-z])(?=[A-Za-z0-9_\-]*[0-9])[A-Za-z0-9_\-]{24,}\b"),
+    re.compile(r"(?i)(secret|token|password|passwd|credential)(\s*[:=]\s*)['\"]?[^\s'\"]{8,}"),
+    re.compile(r"-----BEGIN [A-Z ]+-----[\s\S]*?-----END [A-Z ]+-----"),
 ]
 
-_SECRET_KEY = re.compile(r"(?i)(pass(word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|auth(?!or))")
+_SECRET_FIELD = re.compile(r"(?i)(pass(word|wd)?|secret|token|credential|auth(?!or))")
 
 
 def mask_secrets(data: Any) -> Any:
@@ -42,7 +39,7 @@ def mask_secrets(data: Any) -> Any:
         return out
     if isinstance(data, dict):
         return {
-            k: "[REDACTED]" if isinstance(k, str) and _SECRET_KEY.search(k) and isinstance(v, str) else mask_secrets(v)
+            k: "[REDACTED]" if isinstance(k, str) and _SECRET_FIELD.search(k) and isinstance(v, str) else mask_secrets(v)
             for k, v in data.items()
         }
     if isinstance(data, list):
@@ -125,10 +122,6 @@ class LangfuseTracer(Tracer):
         self.nodes: dict[str, Any] = {}
         self.hyps: dict[str, Any] = {}
         self._lock = threading.Lock()
-
-    @staticmethod
-    def configured() -> bool:
-        return bool(os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY"))
 
     def _ctx(self, parent) -> dict:
         ctx = {"trace_id": self.trace_id}
@@ -241,17 +234,15 @@ class CompositeTracer(Tracer):
         return None
 
 
-def make_tracer(run_dir: Path, require_langfuse: bool = False) -> CompositeTracer:
+def make_tracer(run_dir: Path, langfuse_enabled: bool = False, require_langfuse: bool = False) -> CompositeTracer:
     tracers: list[Tracer] = [JsonlTracer(run_dir / "trace.jsonl")]
-    if LangfuseTracer.configured():
+    if langfuse_enabled or require_langfuse:
         try:
             tracers.append(LangfuseTracer())
         except Exception as exc:  # noqa: BLE001
             if require_langfuse:
                 raise
             log.warning("Langfuse unavailable, continuing with JSONL trace only: %s", exc)
-    elif require_langfuse:
-        raise RuntimeError("require_langfuse=True but LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY are not set")
     else:
-        log.warning("Langfuse keys not set: reasoning tree is traced to trace.jsonl only (PLAN Q-10)")
+        log.warning("Langfuse export disabled: reasoning tree is traced to trace.jsonl only (PLAN Q-10)")
     return CompositeTracer(tracers)

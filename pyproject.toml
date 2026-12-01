@@ -37,7 +37,7 @@ markers = [
   "req(id): requirement ID(s) from planning/acs-v0.4/REQUIREMENTS.md covered by this test",
   "docker: needs a running Docker daemon",
   "promptfoo: needs Node >= 22 and npx access to promptfoo",
-  "e2b: needs E2B_API_KEY",
+  "e2b: needs configured E2B access (enable with ACS_E2B_TESTS=1)",
 ]
 filterwarnings = ["ignore::DeprecationWarning"]
 

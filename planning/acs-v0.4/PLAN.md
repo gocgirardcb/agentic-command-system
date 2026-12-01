@@ -44,12 +44,12 @@
 |---|---|---|---|---|
 | D-1 | Pydantic AI **or** Instructor (R-3.2, R-7.1) | **Pydantic AI 2.77** + Pydantic v2 models as the envelope source of truth | Native Claude structured output; built-in validation retries; `TestModel`/`FunctionModel` allow the CoT loop to be tested without an LLM. Instructor's forced-tool mode returns 400 on current Claude models, and its dependencies are heavy (RESEARCH §3.1–3.3). | Instructor `Mode.JSON_SCHEMA` could replace the call layer, since the envelope models do not depend on it |
 | D-2 | LangGraph **or** PocketFlow (R-4.0, R-7.1) | **LangGraph 1.2** + `langgraph-checkpoint-sqlite` | Cycles, `Send` fan-out for parallel DAG nodes, crash-resume checkpoints. LangGraph is also named for stage 5 (R-1.5). PocketFlow has no step guard and no checkpointing (RESEARCH §3.4–3.5). | Node logic is plain functions over typed state, so a vendored PocketFlow runner stays possible |
-| D-3 | SWE-ReX **or** E2B (R-4.5, R-7.2) | **Both**, as adapters behind one `Sandbox` protocol. SWE-ReX Docker is the default; E2B is opt-in. | SWE-ReX: local, no key, bind-mounts worktrees, but stagnant (K-5). E2B: active, microVM, but needs a key or self-hosting (RESEARCH §4.2). | A local `subprocess` sandbox exists **only as a test double**; it does not satisfy R-4.5. |
+| D-3 | SWE-ReX **or** E2B (R-4.5, R-7.2) | **Both**, as adapters behind one `Sandbox` protocol. SWE-ReX Docker is the default; E2B is opt-in. | SWE-ReX: local, no account needed, bind-mounts worktrees, but stagnant (K-5). E2B: active, microVM, but needs an E2B account or self-hosting (RESEARCH §4.2). | A local `subprocess` sandbox exists **only as a test double**; it does not satisfy R-4.5. |
 | D-4 | Worktrees **or** stashes (R-3.5.2) | **Git worktrees** | Parallel hypotheses need simultaneous checkouts; stashes are serial (RESEARCH §4.5). | none needed |
 | D-5 | "Aider diffs" / "Aider-style" (R-1.3, R-7.2) | **Reimplement** Aider's SEARCH/REPLACE format and applier (~150 LOC) | Aider's scripting API is unsupported. It auto-commits on its own, needs Python <3.13, and is near-dormant (RESEARCH §4.1). | `udiff` format can be added later |
 | D-6 | Promptfoo rubrics (R-1.5, R-4.5, R-7.3) | **Promptfoo CLI pinned `0.126.0`**, with `anthropic:messages:<model>` as an **explicit** grader | Required by the brief. Pinned version and explicit grader avoid the "auto grader = same model" trap and drift after the acquisition (K-6). | — |
 | D-7 | MCP python-sdk (R-4.0, R-7.3) | **`mcp>=2.3,<3`**, `MCPServer` | v2 is GA; FastMCP was renamed (K-7). | — |
-| D-8 | Langfuse (R-2.5, R-3.3, R-4.7, R-7.3) | **`langfuse>=5.2,<6`** SDK behind a `Tracer` port, plus a local JSONL mirror of the tree | The tree must be auditable even offline. The SDK is a no-op without keys (RESEARCH §4.4). | — |
+| D-8 | Langfuse (R-2.5, R-3.3, R-4.7, R-7.3) | **`langfuse>=5.2,<6`** SDK behind a `Tracer` port, plus a local JSONL mirror of the tree | The tree must be auditable even offline. Export is opt-in; otherwise the SDK is a no-op (RESEARCH §4.4). | — |
 | D-9 | Seven research algorithms (R-8.2–R-8.7) | **Reimplement** as small typed modules | None of them is maintained or installable usefully (RESEARCH §1). | — |
 | D-10 | LLM provider (not specified) | Claude via Pydantic AI, models set in config. Builder and critic use **different** model and prompt settings. | Default to the latest Claude models. Builder ≠ Verifier is carried over from existing ACS (RESEARCH §5). Forced `tool_choice` is never used (K-8). | Any Pydantic AI provider |
 
@@ -231,7 +231,7 @@ The three phases follow the brief's roadmap (R-7.1–R-7.3). **Phase 0** is prep
 |---|---|---|---|
 | 2.1 | `runtime/worktree.py`: create from base SHA, process-wide git lock, prune (remove + `branch -D`), promote/merge, startup reconcile | After a run, `git branch --list 'acs/*'` and `git worktree list` show **only** the result branch; the main branch is untouched | R-3.5.2, R-5.2 |
 | 2.2 | `runtime/patch.py`: SEARCH/REPLACE parse + apply (exact → whitespace-tolerant → elision), with ambiguity rejection and similar-lines hints | Golden tests modelled on Aider's cases; never edits outside the worktree | R-1.3, R-4.4 |
-| 2.3 | `runtime/sandbox/` protocol + SWE-ReX Docker adapter (worktree bind-mount, `--network none`, timeouts, process-group kill) + E2B adapter + local test double | Adapter contract suite runs against SWE-ReX locally; E2B contract suite runs when `E2B_API_KEY` is set (skipped otherwise) | R-1.3, R-4.5 |
+| 2.3 | `runtime/sandbox/` protocol + SWE-ReX Docker adapter (worktree bind-mount, `--network none`, timeouts, process-group kill) + E2B adapter + local test double | Adapter contract suite runs against SWE-ReX locally; E2B contract suite runs when E2B access is configured (skipped otherwise) | R-1.3, R-4.5 |
 | 2.4 | `runtime/blast_radius.py`, ported from pc-guard regexes, plus an opt-in policy file read **before** the run | Classifier table tests (rm -rf outside cache, git push, curl \| sh, deploy CLIs, publish); with no opt-in → breaker + bundle; with opt-in → allowed and logged | R-6.3 |
 | 2.5 | Real `SYNTH` (ReAct loop) and `VERIFY` (deterministic tier); `REFLECT` wired to the real error output | Fixture scenarios pass end to end with **scripted** LLM outputs against the real git and sandbox | R-1.3, R-1.4, R-4.4–4.6, R-5.4 |
 | 2.6 | Live-model smoke run (Claude), opt-in and manual | Fixes the "first-idea-wrong" fixture through backtracking; recorded in `docs/` | R-0.4 |
@@ -243,7 +243,7 @@ The three phases follow the brief's roadmap (R-7.1–R-7.3). **Phase 0** is prep
 |---|---|---|---|
 | 3.1 | `runtime/rubric/promptfoo.py`: generate YAML (explicit Claude grader), run `npx promptfoo@0.126.0 eval … -o results.json --no-share --no-write`, map exit codes 0/100/1 | A rubric pass and a rubric fail fixture each map correctly; tests skip cleanly when Node ≥ 22 is absent | R-1.5, R-4.5 |
 | 3.2 | `commands/checkpoint.py` with the independent critic (different model and prompt; held-out rubric; no builder reasoning in its context) | A critic-fail fixture (passes narrow unit tests but violates the goal) is caught → REFLECT → fixed | R-1.5, R-4.7, R-5.1 |
-| 3.3 | `observability/tracer.py`: Langfuse v5 adapter (trace / agent / span / tool / evaluator + scores), JSONL mirror, secret masking | The span tree mirrors the hypothesis tree; no keys → no-op with no errors; every envelope is visible on its observation | R-2.5, R-3.3, R-4.7, R-5.2 |
+| 3.3 | `observability/tracer.py`: Langfuse v5 adapter (trace / agent / span / tool / evaluator + scores), JSONL mirror, secret masking | The span tree mirrors the hypothesis tree; export disabled → no-op with no errors; every envelope is visible on its observation | R-2.5, R-3.3, R-4.7, R-5.2 |
 | 3.4 | `mcp_server.py`: `MCPServer` with 7 tools, structured output = envelope models, `ToolAnnotations` (INSPECT read-only; SYNTH and VERIFY non-destructive, closed-world; CHECKPOINT non-destructive local) | An MCP `Client` contract test calls each tool over stdio; the graph routes commands **through** the MCP tool layer | R-4.0 |
 | 3.5 | `cli.py` (`run`, `resume`, `inspect-run`), user docs, updates to the hub README / GUIDE / landing page (after Q-5) | Running `acs run` on the fixture leaves one clean result branch + trace + empty bundle; on the unsolvable fixture it leaves a bundle | R-0.x, R-6.0 |
 
@@ -258,7 +258,7 @@ The three phases follow the brief's roadmap (R-7.1–R-7.3). **Phase 0** is prep
 | Unit | pytest | Schemas, DAG, UCT, error hash, patch applier, blast-radius table |
 | Scripted-LLM scenarios | Pydantic AI `FunctionModel` / `TestModel`, `ALLOW_MODEL_REQUESTS=False` | Every R-4 transition and every R-6 breaker, deterministically |
 | Integration | real git + SWE-ReX Docker, fixtures | Worktree isolation, prune leaves no residue, sandbox network off |
-| Contract | MCP `Client` over stdio; Promptfoo CLI; Langfuse (only when keys are present) | Adapters match the external APIs in RESEARCH.md |
+| Contract | MCP `Client` over stdio; Promptfoo CLI; Langfuse (only when export is enabled) | Adapters match the external APIs in RESEARCH.md |
 | Live smoke (manual / nightly) | Claude models | The real search escapes a wrong first idea |
 
 **Requirement traceability:** `tests/` carries pytest markers `@pytest.mark.req("R-6.1")`. A CI script fails if any R-ID in REQUIREMENTS.md §R-1–R-7 has no test.
@@ -288,7 +288,7 @@ The three phases follow the brief's roadmap (R-7.1–R-7.3). **Phase 0** is prep
 | Q-7 | Only one example envelope | The 8 brief fields go on **every** envelope (R-3.5.1 says every step); command-specific data goes in a typed `args` payload | Phase 1 (WP 1.1) |
 | Q-8 | Breaker numbers not given | Configurable defaults: k=1 (deterministic) / k=3 (ambiguous) *(from the brief)*; `max_depth=3`, `max_branches_per_node=9`, `max_refines_per_branch=3`, `react_max_steps=8`, `memory_window=3`, UCT `w=1.0`, value `λ=0.8`, hash-stop after **2** consecutive identical hashes *(from the brief)* | Phase 1 (WP 1.5) |
 | Q-9 | "Require opt-in" for destructive or external actions: when? | Opt-in is declared **before** the run (CLI flag or policy file) so the run stays gate-free. An action without opt-in trips the breaker and escalates (it does not prompt). | Phase 2 (WP 2.4) |
-| Q-10 | Is Langfuse mandatory at runtime? | Mandatory for production runs, which warn loudly when keys are missing. The SDK no-op plus the JSONL mirror are allowed in tests and offline. | Phase 3 (WP 3.3) |
+| Q-10 | Is Langfuse mandatory at runtime? | Mandatory for production runs, which warn loudly when export is not configured. The SDK no-op plus the JSONL mirror are allowed in tests and offline. | Phase 3 (WP 3.3) |
 
 ---
 

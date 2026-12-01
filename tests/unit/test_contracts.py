@@ -31,47 +31,85 @@ async def test_testmodel_contract_for_every_role():
     assert (await r.critique("x")).items is not None
 
 
-@pytest.mark.req("R-2.5", "R-3.3", "R-7.3")
-def test_langfuse_tracer_mirrors_hypothesis_tree(monkeypatch):
-    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
-    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    monkeypatch.setenv("LANGFUSE_HOST", "http://127.0.0.1:9")
-    from langfuse import Langfuse
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+class _FakeObservation:
+    def __init__(self, store, oid, **kw):
+        self.id = oid
+        self.kw = kw
+        self.ended = False
+        store.append(self)
 
+    def update(self, **kw):
+        self.kw.setdefault("updates", []).append(kw)
+
+    def end(self):
+        self.ended = True
+
+
+class _FakeLangfuse:
+    """Records the calls ACS makes against the Langfuse v5 client surface (no credentials involved)."""
+
+    def __init__(self):
+        self.observations: list[_FakeObservation] = []
+        self.scores: list[dict] = []
+
+    def create_trace_id(self, seed=None):
+        return f"trace-{seed}"
+
+    def start_observation(self, **kw):
+        return _FakeObservation(self.observations, f"obs-{len(self.observations) + 1}", **kw)
+
+    def create_score(self, **kw):
+        self.scores.append(kw)
+
+    def get_trace_url(self, trace_id=None):
+        return f"https://langfuse.example/trace/{trace_id}"
+
+    def flush(self):
+        pass
+
+
+@pytest.mark.req("R-2.5", "R-3.3", "R-7.3")
+def test_langfuse_tracer_mirrors_hypothesis_tree():
     from acs.observability.tracer import LangfuseTracer
 
-    exporter = InMemorySpanExporter()
-    t = LangfuseTracer(client=Langfuse(span_exporter=exporter))
+    fake = _FakeLangfuse()
+    t = LangfuseTracer(client=fake)
     t.start_run("run-1", "goal", {})
     t.start_node("E1", "fix")
     t.start_hypothesis("E1", "E1-hyp-1", "root", {"title": "a"})
     t.start_hypothesis("E1", "E1-hyp-2", "E1-hyp-1", {"title": "child"})
-    t.event("VERIFY", "E1", "E1-hyp-2", {"cmd": "VERIFY", "token": "sk-ant-abcdefghijklmnop"}, {"passed": True})
+    t.event("VERIFY", "E1", "E1-hyp-2", {"cmd": "VERIFY", "session_token": "do-not-leak-this"}, {"passed": True})
+    t.score("verify_reward", 1.0, "E1", "E1-hyp-2")
     t.end_hypothesis("E1-hyp-2", "passed")
     t.end_hypothesis("E1-hyp-1", "failed")
     t.end_node("E1", "passed")
     t.end_run("DONE", {})
-    spans = {s.name: s for s in exporter.get_finished_spans()}
-    sid = lambda name: spans[name].context.span_id  # noqa: E731
-    assert spans["node E1"].parent.span_id == sid("acs-run run-1")
-    assert spans["E1-hyp-1"].parent.span_id == sid("node E1")
-    assert spans["E1-hyp-2"].parent.span_id == sid("E1-hyp-1")
-    assert spans["VERIFY"].parent.span_id == sid("E1-hyp-2")
-    assert spans["VERIFY"].attributes.get("langfuse.observation.type") == "tool"
-    assert "sk-ant-abcdefghijklmnop" not in json.dumps(dict(spans["VERIFY"].attributes))
+    obs = {o.kw["name"]: o for o in fake.observations}
+    parent = lambda name: obs[name].kw["trace_context"].get("parent_span_id")  # noqa: E731
+    assert all(o.kw["trace_context"]["trace_id"] == "trace-run-1" for o in fake.observations)
+    assert parent("acs-run run-1") is None
+    assert parent("node E1") == obs["acs-run run-1"].id
+    assert parent("E1-hyp-1") == obs["node E1"].id
+    assert parent("E1-hyp-2") == obs["E1-hyp-1"].id
+    assert parent("VERIFY") == obs["E1-hyp-2"].id and obs["VERIFY"].kw["as_type"] == "tool"
+    assert obs["VERIFY"].kw["input"]["session_token"] == "[REDACTED]"
+    assert fake.scores[0]["observation_id"] == obs["E1-hyp-2"].id
+    assert all(o.ended for o in fake.observations)
+    assert t.trace_url() == "https://langfuse.example/trace/trace-run-1"
 
 
-def test_tracer_without_keys_is_jsonl_only(tmp_path):
-    from acs.observability.tracer import JsonlTracer, make_tracer
+def test_tracer_defaults_to_jsonl_and_masks(tmp_path):
+    from acs.observability.tracer import JsonlTracer, LangfuseTracer, make_tracer, mask_secrets
 
     t = make_tracer(tmp_path)
     assert [type(x) for x in t.tracers] == [JsonlTracer]
-    t.event("SYNTH", "E1", "E1-hyp-1", {"password": "hunter2hunter2"}, {})
+    t.event("SYNTH", "E1", "E1-hyp-1", {"password": "do-not-leak-this"}, {"note": "token=abcdefgh12345"})
     rec = json.loads((tmp_path / "trace.jsonl").read_text().splitlines()[-1])
-    assert "hunter2hunter2" not in json.dumps(rec)
-    with pytest.raises(RuntimeError):
-        make_tracer(tmp_path, require_langfuse=True)
+    assert "do-not-leak-this" not in json.dumps(rec) and "abcdefgh12345" not in json.dumps(rec)
+    sha = "3f2a9c41d0b7e8f6a5c4b3a291807f6e5d4c3b2a"
+    assert mask_secrets(f"commit {sha} by author") == f"commit {sha} by author"  # audit trail kept
+    assert "[REDACTED]" in mask_secrets("value " + "Ab3" * 10)
+    assert any(isinstance(x, LangfuseTracer) for x in make_tracer(tmp_path, langfuse_enabled=True).tracers)
 
 
 def _services(repo, run_id="mcp-run"):

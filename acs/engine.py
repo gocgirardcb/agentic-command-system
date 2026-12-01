@@ -104,7 +104,7 @@ async def run(
         RunInfo(run_id=run_id, goal=goal, repo=str(wm.repo), base_sha=base_sha, base_branch=base_branch,
                 result_branch=wm.result_branch, created=now_iso())
     )  # fmt: skip
-    tracer = make_tracer(store.dir, config.require_langfuse)
+    tracer = make_tracer(store.dir, config.langfuse_enabled, config.require_langfuse)
     tracer.start_run(run_id, goal, {"base_sha": base_sha, "base_branch": base_branch, "protocol": "ACS v0.4"})
     svc = Services(repo=wm.repo, run_id=run_id, goal=goal, config=config, policy=policy, store=store,
                    worktrees=wm, sandbox=sandbox, rubric=rubric, tracer=tracer)  # fmt: skip
@@ -131,7 +131,7 @@ async def resume(
     wm = WorktreeManager(repo, run_id)
     wm.reconcile()
     wm.init_result(info.base_sha)
-    tracer = make_tracer(store.dir, config.require_langfuse)
+    tracer = make_tracer(store.dir, config.langfuse_enabled, config.require_langfuse)
     svc = Services(repo=wm.repo, run_id=run_id, goal=info.goal, config=config, policy=OptInPolicy.load(wm.repo),
                    store=store, worktrees=wm, sandbox=sandbox, rubric=rubric, tracer=tracer)  # fmt: skip
     return await _finish(svc, reasoner, None)

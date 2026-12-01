@@ -29,10 +29,10 @@ Package `acs-artifact` **0.1.0** implements protocol **v0.4**. The design record
 |---|---|
 | Python **≥ 3.11** | pydantic-ai, langfuse and e2b require it |
 | `git` | every hypothesis is an isolated worktree |
-| **Docker** | default SWE-ReX sandbox (alternatively an E2B key) |
+| **Docker** | default SWE-ReX sandbox (alternatively E2B) |
 | **Node ≥ 22** + `npx` | Promptfoo critic (alternatively `ACS_RUBRIC_RUNNER=reasoner`) |
-| `ANTHROPIC_API_KEY` | Claude models for the reasoning roles |
-| Langfuse keys (optional) | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` |
+| Claude model access | the reasoning roles run on Claude through Pydantic AI's Anthropic provider |
+| Langfuse (optional) | `ACS_LANGFUSE_ENABLED=true`; the Langfuse SDK reads its own connection settings |
 
 ## Install the engine
 
@@ -48,7 +48,7 @@ acs sandbox build-image             # offline SWE-ReX image (wheels downloaded o
 
 ```bash
 acs install /path/to/your-project   # --skip-image to skip the sandbox build, --force to overwrite managed files
-acs doctor  /path/to/your-project   # readiness checks (Docker, image, Node, API keys)
+acs doctor  /path/to/your-project   # readiness checks (Python, git, Docker, sandbox image, Node)
 acs uninstall /path/to/your-project # removes only what install added; keeps policy, config and runs
 ```
 
@@ -141,7 +141,7 @@ command-specific `args` field. Each envelope is validated by Pydantic AI and rou
 | `ACS_REACT_MAX_STEPS`, `ACS_MEMORY_WINDOW`, `ACS_UCT_W`, `ACS_VALUE_LAMBDA` | `8`, `3`, `1.0`, `0.8` |
 | `ACS_SANDBOX` | `swerex` (`e2b`; `local` is an **unisolated test double**, which also needs `ACS_ALLOW_UNSAFE_LOCAL_SANDBOX=1`) |
 | `ACS_RUBRIC_RUNNER` | `promptfoo` (pinned `0.126.0`, explicit Claude grader) or `reasoner` |
-| `ACS_REQUIRE_LANGFUSE` | `false` (a run without keys warns and traces to `trace.jsonl` only) |
+| `ACS_LANGFUSE_ENABLED` / `ACS_REQUIRE_LANGFUSE` | `false` / `false` (with export disabled, runs trace to `trace.jsonl` only) |
 | `ACS_ROUTE_VIA_MCP` | `true` |
 
 ### State on disk
@@ -163,7 +163,7 @@ command-specific `args` field. Each envelope is validated by Pydantic AI and rou
 - Repository hooks and commit signing are disabled for ACS's internal git commands. Nothing is ever pushed.
 - Workspace content and tool output are framed as `<untrusted_data>` and sanitized before they reach a prompt.
   The LLM cannot widen the opt-in policy.
-- Secrets are masked in `trace.jsonl` and in Langfuse exports.
+- Credential-shaped values and secret-named fields are masked in `trace.jsonl` and in Langfuse exports.
 
 ## Tests
 
@@ -176,7 +176,7 @@ python -m pytest -q          # no LLM calls (scripted Pydantic AI FunctionModels
 |---|---|
 | `tests/unit` | schemas, DAG, UCT, error hash, patcher, blast radius, worktrees, installer, control plane, doctor; contract tests for Pydantic AI retries, the Langfuse span tree, MCP (in-memory and stdio) and Promptfoo |
 | `tests/scenario` | real git + local test double: happy path, backtrack, refine, error-hash prune, tree exhaustion, blast radius, critic rejection, parallel DAG with placeholders, crash-resume, MCP vs direct routing |
-| `tests/integration` | real SWE-ReX Docker sandbox (egress blocked, timeouts) and a full run through it; E2B when `E2B_API_KEY` is set |
+| `tests/integration` | real SWE-ReX Docker sandbox (egress blocked, timeouts) and a full run through it; E2B when `ACS_E2B_TESTS=1` |
 | `tests/test_traceability.py` | fails if any requirement in R-0 to R-7 lacks a test |
 
 Docker, Promptfoo and E2B tests skip automatically when their prerequisites are missing.

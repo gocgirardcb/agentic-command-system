@@ -26,7 +26,7 @@ the LLM:
   - `acs install` adds Claude Code deny rules so the agent cannot edit the policy.
 - **Untrusted data:** workspace files and tool output are framed as `<untrusted_data>` and sanitized before they
   reach a prompt.
-- **Secret masking:** traces (`trace.jsonl`, Langfuse) redact token patterns and values stored under secret-like keys.
+- **Secret masking:** traces (`trace.jsonl`, Langfuse) redact credential-shaped values and secret-named fields.
 
 ## Reporting a vulnerability
 
@@ -35,5 +35,5 @@ the LLM:
 2. **Do not** open a public issue with exploit details, proof-of-concept payloads, or secrets.
 3. Include the affected branch (`artifact`), the version, and minimal reproduction steps.
 
-If a real API key or token was ever exposed in a commit, issue, log, trace or prompt, **rotate and revoke it
+If a real credential was ever exposed in a commit, issue, log, trace or prompt, **rotate and revoke it
 immediately**.

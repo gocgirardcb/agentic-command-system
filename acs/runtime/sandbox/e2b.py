@@ -1,13 +1,12 @@
 """E2B sandbox adapter - opt-in production sandbox (R-4.5, D-3).
 
-Firecracker microVMs, cloud or self-hosted (point ``E2B_DOMAIN`` at an E2B Runtime / Embed install).
+Firecracker microVMs, cloud or self-hosted (E2B Runtime / Embed). The E2B SDK reads its own connection settings.
 Each VERIFY uploads the worktree snapshot (excluding ``.git``) and runs the command with internet access
 disabled unless the command was opted in as ``external`` (R-6.3).
 """
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from acs.runtime.sandbox.base import ExecResult, clip
@@ -27,8 +26,6 @@ class E2BSandbox:
         self._sbx_net = None
 
     async def start(self, mount_root: Path) -> None:
-        if not os.environ.get("E2B_API_KEY"):
-            raise RuntimeError("E2B_API_KEY is not set (required for the e2b sandbox)")
         try:
             import e2b  # noqa: F401
         except ImportError as exc:  # pragma: no cover

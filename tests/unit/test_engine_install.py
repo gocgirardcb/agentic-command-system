@@ -138,11 +138,11 @@ async def test_control_mcp_server_tools(calc_repo: Path):
         assert bad.is_error
 
 
-def test_doctor_reports_missing_prerequisites(calc_repo: Path, monkeypatch):
+def test_doctor_reports_prerequisites(calc_repo: Path, tmp_path: Path):
     from acs.doctor import ready, run_checks
 
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     checks = {c.name: c for c in run_checks(calc_repo)}
     assert checks["python"].ok and checks["git"].ok and checks["project repo"].ok
-    assert not checks["anthropic key"].ok and not ready(list(checks.values()))
-    assert checks["project install"].required is False
+    assert checks["project install"].required is False and checks["langfuse"].required is False
+    not_repo = {c.name: c for c in run_checks(tmp_path)}
+    assert not not_repo["project repo"].ok and not ready(list(not_repo.values()))

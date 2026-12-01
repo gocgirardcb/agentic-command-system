@@ -17,13 +17,13 @@
 | 1.6 Pydantic AI agents | ✅ | `acs/reasoning/` |
 | 2.1 Worktrees | ✅ | `acs/runtime/worktree.py` |
 | 2.2 SEARCH/REPLACE patcher | ✅ | `acs/runtime/patch.py` |
-| 2.3 Sandboxes | ✅ SWE-ReX and local test double verified; E2B written, **untested here (no key)** | `acs/runtime/sandbox/` |
+| 2.3 Sandboxes | ✅ SWE-ReX and local test double verified; E2B written, **untested here (no E2B access)** | `acs/runtime/sandbox/` |
 | 2.4 Blast radius | ✅ | `acs/runtime/blast_radius.py` |
 | 2.5 Real SYNTH / VERIFY / REFLECT | ✅ | `acs/commands/tools.py` |
-| 2.6 Live Claude smoke run | ⏳ **not run**: no `ANTHROPIC_API_KEY` in the build environment | — |
+| 2.6 Live Claude smoke run | ⏳ **not run**: no Claude model access in the build environment | — |
 | 3.1 Promptfoo runner | ✅ verified against the real CLI 0.126.0 (code assertions) | `acs/runtime/rubric/promptfoo.py` |
 | 3.2 Independent critic | ✅ | `tools.checkpoint`, `ADVERSARIAL_RUBRIC` |
-| 3.3 Langfuse tracer | ✅ verified against the real SDK via an in-memory OTel exporter; no live server | `acs/observability/tracer.py` |
+| 3.3 Langfuse tracer | ✅ mapping verified against a recording client; no live server | `acs/observability/tracer.py` |
 | 3.4 MCP server | ✅ in-memory and stdio transports | `acs/mcp_server.py` |
 | 3.5 CLI and docs | ✅ | `acs/cli.py`, `README.md` (this branch); hub pointer on `main` |
 
@@ -61,7 +61,7 @@
 
 ```
 ruff check acs tests        -> All checks passed
-python -m pytest -q         -> 86 passed, 1 skipped (E2B: no key)
+python -m pytest -q         -> 86 passed, 1 skipped (E2B: disabled)
 ```
 
 The suite includes:
@@ -69,16 +69,15 @@ The suite includes:
 - a full autonomous run through the **real SWE-ReX Docker sandbox**, with egress confirmed blocked;
 - the **real Promptfoo 0.126.0 CLI**;
 - MCP over **stdio**;
-- the Langfuse SDK span hierarchy;
+- the Langfuse observation hierarchy (recording client);
 - crash → `acs resume` from the LangGraph checkpoint.
 
 All LLM turns in tests are scripted Pydantic AI `FunctionModel`s (`ALLOW_MODEL_REQUESTS=False`).
 
 ## Open items
 
-- **WP 2.6:** a live run with Claude models needs an `ANTHROPIC_API_KEY`. Promptfoo's `llm-rubric` grading also
-  needs one.
-- **E2B adapter:** the contract test (`tests/integration/test_e2b.py`) runs once `E2B_API_KEY` is set.
-- **Langfuse:** tested with a live server only when keys and `LANGFUSE_HOST` are set.
+- **WP 2.6:** a live run needs access to the Claude models; Promptfoo's `llm-rubric` grading does too.
+- **E2B adapter:** the contract test (`tests/integration/test_e2b.py`) runs with `ACS_E2B_TESTS=1` and configured E2B access.
+- **Langfuse:** the tracer mapping is tested against a recording client; no live server was used.
 - **Hub pointer:** the hub changes (a pointer to `artifact`) are on the development branch and reach `main` when it
   is merged.

@@ -1,4 +1,4 @@
-"""E2B adapter contract test - runs only with E2B_API_KEY (R-4.5, D-3)."""
+"""E2B adapter contract test - runs only with ACS_E2B_TESTS=1 and configured E2B access (R-4.5, D-3)."""
 
 from __future__ import annotations
 

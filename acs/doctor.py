@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -58,8 +57,12 @@ def run_checks(project: Path, config: AcsConfig | None = None) -> list[Check]:
         except ImportError:
             checks.append(Check(name="swe-rex", ok=False, detail="pip install 'acs-artifact[swerex]'"))
     elif cfg.sandbox == "e2b":
-        has = bool(os.environ.get("E2B_API_KEY"))
-        checks.append(Check(name="e2b key", ok=has, detail="E2B_API_KEY set" if has else "E2B_API_KEY not set"))
+        try:
+            import e2b  # noqa: F401
+
+            checks.append(Check(name="e2b sdk", ok=True, detail="installed"))
+        except ImportError:
+            checks.append(Check(name="e2b sdk", ok=False, detail="pip install 'acs-artifact[e2b]'"))
     else:
         checks.append(Check(name="sandbox", ok=cfg.allow_unsafe_local_sandbox,
                             detail="local test double (UNISOLATED) - test use only"))  # fmt: skip
@@ -71,14 +74,9 @@ def run_checks(project: Path, config: AcsConfig | None = None) -> list[Check]:
         checks.append(Check(name="node/promptfoo", ok=ok,
                             detail=f"node {node_v or 'missing'} (need >= 22 + npx for promptfoo {cfg.promptfoo_version})"))  # fmt: skip
 
-    models = {cfg.planner_model, cfg.builder_model, cfg.critic_model}
-    if any(m.startswith("anthropic:") for m in models):
-        has = bool(os.environ.get("ANTHROPIC_API_KEY"))
-        checks.append(Check(name="anthropic key", ok=has,
-                            detail="ANTHROPIC_API_KEY set" if has else "ANTHROPIC_API_KEY not set (needed for live runs)"))  # fmt: skip
-    lf = bool(os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY"))
-    checks.append(Check(name="langfuse", ok=lf or not cfg.require_langfuse, required=cfg.require_langfuse,
-                        detail="keys set" if lf else "keys not set - tracing to trace.jsonl only"))  # fmt: skip
+    lf = cfg.langfuse_enabled or cfg.require_langfuse
+    checks.append(Check(name="langfuse", ok=True, required=False,
+                        detail="export enabled" if lf else "export disabled - tracing to trace.jsonl only"))  # fmt: skip
     installed = (project / ".acs" / "install.json").is_file()
     checks.append(Check(name="project install", ok=installed, required=False,
                         detail="installed" if installed else "not installed - run `acs install`"))  # fmt: skip

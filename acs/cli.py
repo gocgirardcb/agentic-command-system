@@ -124,7 +124,7 @@ def cmd_mcp_serve(args: argparse.Namespace) -> int:
 
     svc = Services(repo=wm.repo, run_id=args.run, goal=info.goal, config=cfg, policy=OptInPolicy.load(wm.repo),
                    store=store, worktrees=wm, sandbox=make_sandbox(cfg), rubric=_make_rubric(cfg, Reasoner(cfg)),
-                   tracer=make_tracer(store.dir))  # fmt: skip
+                   tracer=make_tracer(store.dir, cfg.langfuse_enabled, cfg.require_langfuse))  # fmt: skip
     build_mcp_server(svc).run(transport="stdio")
     return 0
 

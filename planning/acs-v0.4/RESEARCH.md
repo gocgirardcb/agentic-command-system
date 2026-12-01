@@ -25,11 +25,11 @@
 | R-8.10 | langchain-ai/langgraph | **1.2.24** (2026-11-20) | MIT | very active | **Hard dependency**: cyclic graph, `Send` fan-out, SQLite checkpointer |
 | R-8.11 | The-Pocket/PocketFlow | 0.0.3 (2025-07, stale) | MIT | stale package; ~100-line core | **Fallback only.** The brief allows LangGraph *or* PocketFlow (see D-2). |
 | R-8.12 | Aider-AI/aider | `aider-chat` 0.86.2 (2026-02) | Apache-2.0 | near-dormant; Python `<3.13` | **Reimplement** the SEARCH/REPLACE edit format and applier; do not import |
-| R-8.13 | SWE-agent/SWE-ReX | 1.4.0 (2025-08, no release for 15 months) | MIT | stagnant (upstream now favours mini-swe-agent) | **Adapter** behind an ACS `Sandbox` protocol: local Docker, no API key |
-| R-8.14 | e2b-dev/e2b | **2.67.1** (2026-11-30) | MIT (SDK); Apache-2.0 (E2B Runtime) | very active | **Adapter** behind the same `Sandbox` protocol: cloud or self-hosted, `E2B_API_KEY` |
+| R-8.13 | SWE-agent/SWE-ReX | 1.4.0 (2025-08, no release for 15 months) | MIT | stagnant (upstream now favours mini-swe-agent) | **Adapter** behind an ACS `Sandbox` protocol: local Docker, no account needed |
+| R-8.14 | e2b-dev/e2b | **2.67.1** (2026-11-30) | MIT (SDK); Apache-2.0 (E2B Runtime) | very active | **Adapter** behind the same `Sandbox` protocol: cloud or self-hosted, needs an E2B account or a self-hosted install |
 | R-8.15 | promptfoo/promptfoo | **0.126.0** npm (2026-11-18) | MIT | active; OpenAI announced acquisition 2026-03-09 | **External CLI**, pinned version, Claude as grader |
 | R-8.16 | modelcontextprotocol/python-sdk | **`mcp` 2.3.0** (2026-10-02) | MIT | very active; v2 is breaking | **Hard dependency**: `MCPServer` exposes the 7 commands as tools |
-| R-8.17 | langfuse/langfuse | Python SDK **5.2.0** (2026-11-05); server 4.90 | MIT (`ee/` excluded) | active; acquired by ClickHouse (2026-01) | **Hard dependency** (SDK). Tracer adapter; becomes a no-op when keys are absent. |
+| R-8.17 | langfuse/langfuse | Python SDK **5.2.0** (2026-11-05); server 4.90 | MIT (`ee/` excluded) | active; acquired by ClickHouse (2026-01) | **Hard dependency** (SDK). Tracer adapter; export enabled explicitly, otherwise a no-op. |
 
 **The pattern:** none of the seven research repos (R-8.1–R-8.7) is maintained or installable in a useful form. ACS must *reimplement their algorithms*, which is how the brief frames them ("reused GitHub building blocks" = reused designs). The infrastructure libraries (R-8.8, 8.10, 8.13–8.17) are consumed as packages behind thin ACS interfaces.
 
@@ -180,12 +180,12 @@
 |---|---|---|
 | Model | `Deployment` (local / docker / modal / fargate / daytona) → `RemoteRuntime` over HTTP; async; `execute(Command)`, `run_in_session(BashAction)`, file ops | `Sandbox.create(allow_internet_access=False, timeout=)`; `commands.run(cmd, cwd, timeout)`; `files.write_files` |
 | Isolation | Docker container (network policy is up to us: `--network none`) | Firecracker microVM |
-| Cost / keys | local Docker, no key; ~19 s cold start in docs | `E2B_API_KEY`; cloud, or self-hosted "E2B Runtime"/"Embed" (docker compose; KVM likely **UNVERIFIED**) |
+| Cost / access | local Docker, no account; ~19 s cold start in docs | E2B account; cloud, or self-hosted "E2B Runtime"/"Embed" (docker compose; KVM likely **UNVERIFIED**) |
 | Health | **stagnant** (no release since 2025-08) | very active |
 | Worktree flow | bind-mount the worktree (local) | upload the worktree, run, pull back results |
 
 - **Conclusion:** the brief says "SWE-ReX/E2B" (R-4.5) and "SWE-ReX (or E2B)" (R-7.2). Build an ACS `Sandbox` protocol with **two production adapters**:
-  - SWE-ReX Docker is the default: local, no key, works with bind-mounted worktrees.
+  - SWE-ReX Docker is the default: local, no account needed, works with bind-mounted worktrees.
   - E2B is opt-in: stronger isolation, remote scale.
 - A plain `subprocess` runner is useful **only as a test double**. It lacks filesystem, network and resource isolation, so it does **not** meet R-4.5.
 
@@ -205,7 +205,7 @@
   - 1 `agent` observation per DAG node.
   - Child `span`s per hypothesis, linked through `trace_context={"trace_id", "parent_span_id"}`.
   - VERIFY runs as `tool`, the critic as `evaluator`, and branch values as scores.
-- **No-op behaviour:** without `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` it falls back to an OTel no-op tracer (verified in source), so tests and offline use do not break.
+- **No-op behaviour:** without connection settings the SDK falls back to an OTel no-op tracer (verified in source), so tests and offline use do not break. ACS enables export explicitly (`ACS_LANGFUSE_ENABLED`).
 - **Self-hosting:** web, worker, Postgres 17, ClickHouse, Redis 7 and MinIO. That is too heavy to be a test dependency, so test against Langfuse Cloud or skip.
 
 ### 4.5 Git worktrees (R-3.5.2, R-5.2)
@@ -247,6 +247,6 @@
 | K-6 | Promptfoo direction after the acquisition | §4.3 | Pinned 0.126.0; portable rubric YAML; isolated behind a `RubricRunner` interface |
 | K-7 | MCP SDK v2 churn (FastMCP → MCPServer) | §3.6 | Pin `mcp>=2.3,<3`; adapter module |
 | K-8 | Claude rejects forced tool choice and recursive schemas | §3.3 | Flat DAG schema; Pydantic AI native output |
-| K-9 | Langfuse self-hosting is heavy | §4.4 | Local JSONL tree as a mirror; Langfuse becomes a no-op without keys |
+| K-9 | Langfuse self-hosting is heavy | §4.4 | Local JSONL tree as a mirror; Langfuse export is opt-in |
 | K-10 | Prompt injection through workspace files or tool output | §5 | Untrusted-data framing + sanitizer; blast-radius policy enforced in code, not by the LLM |
 | K-11 | A "gate-free" run takes an irreversible action | R-6.3 | Blast-radius classifier is fail-closed; opt-in is declared **before** the run; the default trips the breaker |

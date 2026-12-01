@@ -69,6 +69,7 @@ class AcsConfig(BaseSettings):
     promptfoo_version: str = "0.126.0"
 
     # --- Tracing (R-2.5) ------------------------------------------------------------------
+    langfuse_enabled: bool = False  # the Langfuse SDK reads its own connection settings
     require_langfuse: bool = False
 
     # --- Routing (R-4.0) ------------------------------------------------------------------
