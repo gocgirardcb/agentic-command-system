@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acs-artifact"
+version = "0.1.0"
+description = "ACS: Artifact Command System - gate-free, autonomous five-stage CoT framework (ACS v0.4 protocol)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.12,<3",
+  "pydantic-settings>=2.6,<3",
+  "pydantic-ai-slim[anthropic]>=2.77,<3",
+  "langgraph>=1.2,<2",
+  "langgraph-checkpoint-sqlite>=3.1,<4",
+  "mcp>=2.3,<3",
+  "langfuse>=5.2,<6",
+]
+
+[project.optional-dependencies]
+swerex = ["swe-rex>=1.4,<2", "aiohttp>=3.9"]
+e2b = ["e2b>=2.67,<3"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[project.scripts]
+acs = "acs.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["acs*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+  "req(id): requirement ID(s) from planning/acs-v0.4/REQUIREMENTS.md covered by this test",
+  "docker: needs a running Docker daemon",
+  "promptfoo: needs Node >= 22 and npx access to promptfoo",
+  "e2b: needs E2B_API_KEY",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008"]
